@@ -44,7 +44,7 @@ TABLE = style.FIGURES / "covariance_method_errors.tex"
 # plots, so each colour is a different hue, at least 30 degrees from the others: indigo, soft blue,
 # mint, soft orange, olive, mauve.
 METHODS = {
-    "coin_sum": ("Covariance-scaled coin sum", style.COLORS["INDIGO"]),
+    "coin_sum": ("Pair sum", style.COLORS["INDIGO"]),
     "cs_upper": ("Cauchy--Schwarz upper bound", style.COLORS["RUST"]),
     "cs_average": ("Cauchy--Schwarz upper/lower average", style.COLORS["SAGE"]),
     "single_pair": ("Single random pair", "#78A5EF"),
@@ -250,13 +250,14 @@ def grid_history(signs, grid):
 # ---------------------------------------------------------------------------
 
 # The step covariances, in grid units, that each method produces on a grid, for the branch with
-# these preparatory signs: one for each step circuit and `reps` for each readout
-def step_covariances(signs, grid, rng, reps=50):
+# these preparatory signs: one for each step circuit and `reps` for each readout. The single random
+# pair works on pair_grid, which with quantum AMR is refined for its own step (default: grid).
+def step_covariances(signs, grid, rng, reps=50, pair_grid=None):
     center, axes, spacing = grid
     h = grid_history(signs, grid)
     iso = ISO_VAR * np.eye(D)
 
-    # Covariance-scaled coin sum (walk.make_walk), whose covariance is exact (test_walk.py samples
+    # Pair sum (walk.make_walk), whose covariance is exact (test_walk.py samples
     # the circuit to check):
     #   \bm\Delta^{(N+1)} = \sum_{1 \le a < b \le N} R_{ab} (\bm\xi^{(a)} - \bm\xi^{(b)}) + \bm e,
     #   \operatorname{Cov}(\bm\Delta^{(N+1)} \mid X_N) = \gamma^2 \widehat\Sigma_N + \nu I_d
@@ -270,7 +271,8 @@ def step_covariances(signs, grid, rng, reps=50):
     #   \operatorname{Cov}(\bm\Delta^{(N+1)} \mid X_N) = 2 \widehat\Sigma(\tilde{\bm\xi}) + \nu I_d,
     # which is \gamma^2 \widehat\Sigma_N + \nu I_d without the rounding (test_walk.py samples the
     # circuit to check)
-    step_modes = np.rint(SINGLE_RANDOM_PAIR[2] * MODES @ axes / spacing).astype(int)
+    pair_axes, pair_spacing = (grid if pair_grid is None else pair_grid)[1:]
+    step_modes = np.rint(SINGLE_RANDOM_PAIR[2] * MODES @ pair_axes / pair_spacing).astype(int)
     covariances["single_pair"] = [random_pair_covariance(signs, step_modes, SINGLE_RANDOM_PAIR)]
 
     # The readouts: a finite-shot estimate \widetilde\Sigma (readout), made positive semidefinite
@@ -302,17 +304,19 @@ def compare_methods():
         norm = np.linalg.norm(target)
 
         # This branch's grids, each with the random stream its readouts draw from: the fixed and
-        # classical AMR grids share one, and the quantum and hybrid AMR refinements of them another
-        grids = ([(LOCAL_GRID, "", rng)] + [(window, "_classical", rng) for window in windows]
-                 + [(quantum_amr_grid(signs, LOCAL_GRID), "_quantum", rng_refined)]
-                 + [(quantum_amr_grid(signs, window), "_hybrid", rng_refined) for window in windows])
+        # classical AMR grids share one, and the quantum and hybrid AMR refinements of them another.
+        # A refinement is the coin sum's, which the readouts share, and the single random pair's own.
+        grids = ([(LOCAL_GRID, "", rng, LOCAL_GRID)] + [(window, "_classical", rng, window) for window in windows]
+                 + [(quantum_amr_grid(signs, base), suffix, rng_refined,
+                     quantum_amr_grid(signs, base, random_pairs=SINGLE_RANDOM_PAIR))
+                    for base, suffix in [(LOCAL_GRID, "_quantum")] + [(w, "_hybrid") for w in windows]])
 
         # Round the history onto each grid, let every method produce its step there, and map
         # the step covariance back to physical coordinates
-        for grid, suffix, stream in grids:
-            center, axes, spacing = grid
-            basis = axes @ np.diag(spacing)
-            for key, covariances in step_covariances(signs, grid, stream).items():
+        for grid, suffix, stream, pair_grid in grids:
+            for key, covariances in step_covariances(signs, grid, stream, pair_grid=pair_grid).items():
+                center, axes, spacing = pair_grid if key == "single_pair" else grid
+                basis = axes @ np.diag(spacing)
                 physical = basis @ np.asarray(covariances) @ basis.T
                 errors.setdefault(key + suffix, []).extend(
                     np.linalg.norm(physical - target, axis=(1, 2)) / norm)
@@ -354,9 +358,9 @@ def run():
 # Table and figures
 # ---------------------------------------------------------------------------
 
-# The grid of the main chart and table. Hybrid AMR is at most slightly better than quantum AMR for
-# any method but needs a pilot run and a new circuit per window, so quantum AMR is the default
-# wherever one grid is shown; only the plots that compare grids show the others.
+# The grid of the table and the readout-budget sweep. Hybrid AMR is at most slightly better than
+# quantum AMR for any method but needs a pilot run and a new circuit per window, so quantum AMR is the
+# default wherever one grid is shown; only the plot that compares grids shows the others.
 MAIN_GRID = "_quantum"
 
 
@@ -378,39 +382,6 @@ def write_table(errors):
     lines += [r"\bottomrule", r"\end{tabular}"]
     style.FIGURES.mkdir(exist_ok=True)
     TABLE.write_text("\n".join(lines) + "\n")
-
-
-# Horizontal bars of each method's mean error with quantum AMR, relative to the coin sum's
-def plot_methods(errors):
-    style.apply(font_scale=1.1)
-    fig, ax = plt.subplots(figsize=(8.0, 5.6))
-    reference = errors["coin_sum" + MAIN_GRID].mean()
-    right = 0.
-
-    # One bar per method, with its mean +- SD marker. A lower whisker below zero is clipped there.
-    for y, key in enumerate(SHOWN):
-        color = METHODS[key][1]
-        values = errors[key + MAIN_GRID] / reference
-        mean, sd = values.mean(), values.std(ddof=1)
-        right = max(right, mean + sd)
-
-        ax.barh(y, mean, height=.7, color=color, alpha=style.BAR_ALPHA, edgecolor=color, linewidth=.8, zorder=2)
-        ax.errorbar(mean, y, xerr=sd, fmt="o", markersize=3., markerfacecolor="white",
-                    markeredgecolor=style.INK, markeredgewidth=.8, ecolor=style.INK,
-                    elinewidth=.9, capsize=2.5, zorder=4)
-
-    # Axes, with the method names beside them so that every name fits, and legend
-    ax.set_yticks(range(len(SHOWN)), [METHODS[key][0] for key in SHOWN])
-    ax.tick_params(axis="y", length=0)
-    ax.set_ylim(len(SHOWN) - .5, -.5)
-    ax.set_xlim(0, 1.04 * right)
-    ax.tick_params(axis="x", direction="out", length=3, color=style.INK)
-    ax.set_xlabel("Covariance error relative to the coin sum")
-    style.legend_below(ax, title="All with quantum AMR", handles=[
-        Line2D([0], [0], color=style.INK, marker="o", markerfacecolor="white", markersize=4,
-               label=r"Mean $\pm$ 1 SD")])
-
-    style.save(fig, "coin_sum_vs_covariance_methods.pdf")
 
 
 # Every method on every shown grid: means and one sample SD, each bar named in small text. A lower
@@ -485,7 +456,7 @@ def plot_budgets(errors, budget_errors):
     ax.set_ylim(bottom=1)
     style.legend_below(ax, ncol=2, title="All with quantum AMR")
 
-    style.save(fig, "coin_sum_step_generation.pdf")
+    style.save(fig, "step_generation.pdf")
 
 
 def plot():
@@ -494,7 +465,6 @@ def plot():
         budget_errors = saved["budget_errors"]
 
     write_table(errors)
-    plot_methods(errors)
     plot_all_grids(errors)
     plot_budgets(errors, budget_errors)
 

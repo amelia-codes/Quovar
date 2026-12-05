@@ -11,15 +11,54 @@
 #
 #   python3.12 circuit_costs.py    # write figures/method_costs.tex
 
+import functools
 import itertools
 
 import numpy as np
-from qiskit import QuantumCircuit, QuantumRegister
-from qiskit.circuit.library import QFT, GroverOperator, RYGate, StatePreparation
+from qiskit import QuantumCircuit, QuantumRegister, transpile
+from qiskit.circuit.library import QFT, GroverOperator, MCXVChain, RYGate, StatePreparation
 
 import plot_style as style
 from covariance_methods import METHODS, READOUTS, SETTINGS, SHOTS, SHOWN, pair_products, phase_states
-from walk import BITS, D, LOCAL_GRID, MODES, N, SINGLE_RANDOM_PAIR, make_walk, quantum_amr_modes, scaled_modes
+from walk import (BITS, D, LOCAL_GRID, MODES, N, QUANTUM_AMR_BITS, SINGLE_RANDOM_PAIR, UNIFORM_PAIRS,
+                  make_walk, quantum_amr_modes, scaled_modes)
+
+
+# Native gates of one walk instruction: (one-qubit, two-qubit) after compiling to CX and U gates.
+# A multi-controlled X with k >= 3 controls uses Qiskit's V-chain on k - 2 borrowed qubits (12k - 22
+# CX for k >= 4), which these walks have idle. An open control adds an X gate on each side.
+@functools.lru_cache(maxsize=None)
+def native_gates(name, num_qubits, open_controls):
+    if name in ("x", "h", "ry"):
+        return 1, 0
+    if name == "cx":
+        return 2 * open_controls, 1
+
+    if name == "state_preparation":
+        qc = QuantumCircuit(num_qubits)
+        qc.append(StatePreparation(UNIFORM_PAIRS), qc.qubits)
+    elif name == "ccx":
+        qc = QuantumCircuit(3)
+        qc.ccx(0, 1, 2)
+    else:
+        gate = MCXVChain(num_qubits - 1, dirty_ancillas=True)
+        qc = QuantumCircuit(gate.num_qubits)
+        qc.append(gate, qc.qubits)
+    counts = transpile(qc, basis_gates=["cx", "u"], optimization_level=1).count_ops()
+    return counts.get("u", 0) + 2 * open_controls, counts.get("cx", 0)
+
+
+# Native gates of every instruction of a walk circuit, shape (instructions, 2).
+# Used by the noise and AMR resource experiments so both use the same synthesis assumptions.
+def circuit_natives(qc):
+    natives = []
+    for instruction in qc.data:
+        gate = instruction.operation
+        controls = len(instruction.qubits) - 1
+        state = getattr(gate, "ctrl_state", (1 << controls) - 1) if controls else 0
+        natives.append(native_gates(gate.name.split("_o")[0], len(instruction.qubits),
+                                    controls - bin(state).count("1")))
+    return np.array(natives)
 
 
 # Centred columns p and q, zero-padded to a power of two, normalised; and their norms
@@ -154,15 +193,17 @@ def write_table():
     spacing = LOCAL_GRID[2]
     history = np.cumsum(np.ones((N, D)) @ np.rint(MODES / spacing), axis=0)
     phase_bits = phase_states(SHOTS // SETTINGS["qae"]).bit_length() - 1
-    # The two proposed steps' walks, on a fixed grid and with quantum AMR's counter
-    levels, quantum_modes = quantum_amr_modes(MODES, spacing)
+    # The two proposed steps' walks, on a fixed grid and with quantum AMR's counter and wider
+    # position registers, refined for each step's own reach
     walk_qubits = {}
     for key, random_pairs in (("coin_sum", None), ("single_pair", SINGLE_RANDOM_PAIR)):
-        for amr, grid_modes, grid_levels in (("fixed", np.eye(D, dtype=int), np.zeros((1, D), int)),
-                                             ("quantum", quantum_modes, levels)):
+        levels, quantum_modes = quantum_amr_modes(MODES, spacing, random_pairs=random_pairs)
+        for amr, bits, grid_modes, grid_levels in (
+                ("fixed", BITS, np.eye(D, dtype=int), np.zeros((1, D), int)),
+                ("quantum", QUANTUM_AMR_BITS, quantum_modes, levels)):
             step_modes = None if random_pairs is None else scaled_modes(MODES, spacing, grid_levels,
                                                                          random_pairs[2])
-            qc = make_walk(BITS, np.zeros(D, int), grid_modes, random_pairs=random_pairs and random_pairs[:2],
+            qc = make_walk(bits, np.zeros(D, int), grid_modes, random_pairs=random_pairs and random_pairs[:2],
                            step_modes=step_modes)[0]
             walk_qubits[key, amr] = qc.num_qubits
 

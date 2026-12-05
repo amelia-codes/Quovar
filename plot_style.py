@@ -73,9 +73,9 @@ def legend_below(ax, handles=None, labels=None, ncol=1, title=None):
     legend.get_frame().set_linewidth(.8)
 
 
-# One group of bars per walk geometry. `series` is a list of (label, mean, standard deviation
-# or None, colour), each with one value per geometry, in per cent.
-def grouped_bars(names, series, ylabel, filename, height=4.6, log=False):
+# One group of bars per data geometry. `series` is a list of (label, mean, standard deviation
+# or None, colour), each with one value per data geometry, in per cent.
+def grouped_bars(names, series, ylabel, filename, height=4.6, log=False, title=None):
     apply(font_scale=1.1)
     fig, ax = plt.subplots(figsize=(9.8, height))
     x = np.arange(len(names))
@@ -88,13 +88,13 @@ def grouped_bars(names, series, ylabel, filename, height=4.6, log=False):
 
     # Axes and legend
     ax.set_xticks(x, [name.replace("-", "\n") for name in names])
-    ax.set_xlabel("Walk distribution")
+    ax.set_xlabel("Data geometry")
     ax.set_ylabel(ylabel)
     if log:
         ax.set_yscale("log")
     else:
         ax.set_ylim(bottom=0)
-    legend_below(ax, ncol=min(len(series), 5))
+    legend_below(ax, ncol=min(len(series), 5), title=title)
 
     save(fig, filename)
 

@@ -1,31 +1,37 @@
-# Which grid gives the most accurate coin-sum step? Three experiments on seven geometries:
+# Both proposed steps with quantum AMR on seven data geometries (amr_covariance_error.pdf), scored
+# per history as in covariance_methods.py (walk_distributions.errors), and the seven data geometries
+# with the grids quantum AMR gives each (amr_data_geometries.pdf, drawn with TikZ).
+#
+# Three more experiments on the coin sum tune classical AMR, scored by the error of its covariance
+# averaged over the 64 histories. They have no figure; their results are saved to data/amr.npz, and
+# with --classical-amr (plot_style.CLASSICAL_AMR) each geometry's are printed:
 #   1. Fixed grids, classical AMR windows chosen from 8 to 1,000 pilot histories, quantum AMR
 #      (each branch refines the local grid inside the circuit, with no pilot), and hybrid AMR
 #      (each branch refines a classical AMR window)
-#   2. Classical AMR window widths and axis choices, from the same 1,000-history samples
-#   3. Thresholds for rebuilding a classical AMR window when the walk narrows or broadens
-# Every experiment is computed, but only the fixed grids and quantum AMR are drawn unless
-# --classical-amr is given (plot_style.CLASSICAL_AMR).
+#   2. Classical AMR window widths (\kappa) and axis choices, from the same 1,000-history samples
+#   3. Thresholds (\tau) for rebuilding a classical AMR window when the walk narrows or broadens
 #
 #   python3.12 amr.py              # recompute (about 15 s) and plot
 #   python3.12 amr.py --plot-only  # redraw from data/amr.npz
 
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
-from matplotlib import pyplot as plt
-from matplotlib.colors import LinearSegmentedColormap
-from matplotlib.patches import Ellipse, Rectangle
 
 import plot_style as style
-from walk import (BITS, D, GAMMA2, ISO_VAR, MODES, N, XI0, all_histories, amr_window, pilot_histories,
-                  quantum_amr_step_covariances)
+from covariance_methods import METHODS
+from walk import (BITS, D, GAMMA2, ISO_VAR, MODES, N, PAIRS, QUANTUM_AMR_BITS, XI0, all_histories, amr_window,
+                  disagreements, fits_grid, pilot_histories, quantum_amr_modes, quantum_amr_step_covariances)
+from walk_distributions import errors as step_errors
 
 
 DATA = Path(__file__).parent / "data" / "amr.npz"
 
-# (name, preparatory modes, physical width of the pilot grid and of the fixed local grid)
+# The seven data geometries: (name, preparatory modes, physical width of the pilot grid and of the
+# fixed local grid)
 CASES = [
     ("tilted", MODES, 0.08),
     ("axis-aligned", np.diag([0.0020, 0.0015]), 0.08),
@@ -48,10 +54,6 @@ REPS = 80
 WIDTHS = [16, 24, 32]
 AXES_LABELS = ["Axis-aligned", "Rotated square", "Rotated rectangular"]
 THRESHOLDS = np.array([.10, .25, .50])
-
-# The heatmap's single-hue ramp: the amplitude-estimation olive of the method bar charts
-# (#6E7F2D), from a pale tint at 0% to a slightly deeper shade of it at 100%
-OLIVE = LinearSegmentedColormap.from_list("olive", ["#F4F6EC", "#5B6A22"])
 
 
 # ---------------------------------------------------------------------------
@@ -82,20 +84,6 @@ def covariance_error(modes, grid):
     return np.linalg.norm(step_covariance(modes, grid) - target) / np.linalg.norm(target)
 
 
-# Can the 8-bit walk run on this grid? The start and every possible history must lie on it,
-# and no pair difference may reach half its width.
-def fits(modes, grid, histories):
-    center, axes, spacing = grid
-    n = 1 << BITS
-
-    start = (XI0 - center) @ axes / spacing + n / 2
-    points = (histories - center) @ axes / spacing + n / 2
-    grid_modes = np.rint(modes @ axes / spacing).astype(int)
-
-    return bool(np.all((start >= 0) & (start < n)) and np.all((points >= 0) & (points < n))
-                and np.all(N * np.abs(grid_modes).sum(axis=0) < n / 2))
-
-
 # The error when each branch refines the base grid inside the circuit: quantum AMR from the local
 # grid, or hybrid AMR from a classical AMR window. The 64 branches are equally likely. NaN if the
 # walk does not fit the base grid even unrefined.
@@ -109,22 +97,24 @@ def refined_error(modes, grid):
     return np.linalg.norm(covariance - target) / np.linalg.norm(target)
 
 
-# The error of a window that must fit the walk
-def checked_error(modes, grid, histories):
-    if not fits(modes, grid, histories):
-        raise ValueError("AMR window does not fit the walk")
-    return covariance_error(modes, grid)
+# The error of a window, widened when needed to fit the walk. Width and axis sweeps use
+# this same safety rule, so their requested widths are lower bounds on the actual span.
+def checked_error(modes, grid):
+    center, axes, spacing = grid
+    while not fits_grid(modes, (center, axes, spacing)):
+        spacing = 2 * spacing
+    return covariance_error(modes, (center, axes, spacing))
 
 
 # ---------------------------------------------------------------------------
-# The three experiments, for one geometry
+# The three experiments, for one data geometry
 # ---------------------------------------------------------------------------
 
 # Experiments 1 and 2: classical and hybrid AMR windows from growing numbers of pilot histories,
 # and, for the 1,000-history samples, three classical window widths and three axis choices
-def pilot_sample_errors(modes, pool, histories, rng):
-    classical = np.full((len(PILOT_SAMPLES), REPS), np.nan)   # NaN: the window did not fit
-    hybrid = np.full((len(PILOT_SAMPLES), REPS), np.nan)
+def pilot_sample_errors(modes, pool, rng):
+    classical = np.empty((len(PILOT_SAMPLES), REPS))
+    hybrid = np.empty((len(PILOT_SAMPLES), REPS))
     widths = np.empty((len(WIDTHS), REPS))
     axes_choices = np.empty((len(AXES_LABELS), REPS))
 
@@ -133,25 +123,24 @@ def pilot_sample_errors(modes, pool, histories, rng):
             sample = pool[rng.choice(PILOT_POOL, samples, replace=False)]
 
             # 1: the default window, alone (classical AMR) and refined in the circuit (hybrid AMR)
-            window = amr_window(sample)
-            if fits(modes, window, histories):
-                classical[b, r] = covariance_error(modes, window)
+            window = amr_window(sample, modes=modes)
+            classical[b, r] = covariance_error(modes, window)
             hybrid[b, r] = refined_error(modes, window)
 
             if samples == 1000:
                 center, axes, spacing = window
-                spreads = spacing * (1 << BITS) / 16
+                spreads = np.sqrt(np.linalg.eigvalsh(np.cov(sample.reshape(-1, D).T)))
                 # 2: wider windows
                 for w, sds in enumerate(WIDTHS):
                     grid = (center, axes, spreads * sds / (1 << BITS))
-                    widths[w, r] = checked_error(modes, grid, histories)
+                    widths[w, r] = checked_error(modes, grid)
 
                 # 2: axis-aligned, rotated with square cells, and the default rotated rectangular cells
                 axis_aligned = sample.reshape(-1, D).std(axis=0, ddof=1) * 16 / (1 << BITS)
                 for a, grid in enumerate([(center, np.eye(D), axis_aligned),
                                           (center, axes, np.full(D, spacing.max())),
                                           window]):
-                    axes_choices[a, r] = checked_error(modes, grid, histories)
+                    axes_choices[a, r] = checked_error(modes, grid)
 
     return classical, hybrid, widths, axes_choices
 
@@ -169,16 +158,15 @@ def rebuild_errors(modes, pool, scales, rng):
             after = pool[rng.choice(PILOT_POOL, 1000, replace=False)]
             after = XI0 + scale * (after - XI0)
             new_modes = scale * modes
-            new_histories = all_histories(new_modes)[1]
 
             # How much each window width would change
-            current, proposed = amr_window(before), amr_window(after)
+            current, proposed = amr_window(before, modes=modes), amr_window(after, modes=new_modes)
             ratio = proposed[2] / current[2]
 
             for t, threshold in enumerate(THRESHOLDS):
                 rebuild = np.any(ratio < 1 - threshold) if s == 0 else np.any(ratio > 1 + threshold)
                 center, axes, spacing = proposed if rebuild else current
-                while not fits(new_modes, (center, axes, spacing), new_histories):
+                while not fits_grid(new_modes, (center, axes, spacing)):
                     spacing = 2 * spacing
                 rebuilt[s, t, r] = covariance_error(new_modes, (center, axes, spacing))
 
@@ -198,155 +186,160 @@ def run():
     widths = np.empty((len(CASES), len(WIDTHS), REPS))
     axes_choices = np.empty((len(CASES), len(AXES_LABELS), REPS))
     rebuilt = np.empty((len(CASES), 2, len(THRESHOLDS), REPS))
+    proposed = np.empty((len(CASES), 2, 64))
     full_grid = (np.full(D, .5), np.eye(D), np.full(D, 1 / (1 << BITS)))
 
-    # Each geometry's pilot walk is sampled once and shared by all three experiments
+    # Each data geometry's pilot walk is sampled once and shared by all three experiments
     for c, (name, modes, width) in enumerate(CASES):
         pool = pilot_histories(modes, width, PILOT_POOL, seed=300 + c)
-        histories = all_histories(modes)[1]
 
         local_grid = (XI0, np.eye(D), np.full(D, width / (1 << BITS)))
+        proposed[c] = step_errors(modes, local_grid[2])
         fixed[c] = [covariance_error(modes, full_grid), covariance_error(modes, local_grid)]
         quantum[c] = refined_error(modes, local_grid)
-        classical[c], hybrid[c], widths[c], axes_choices[c] = pilot_sample_errors(modes, pool, histories, rng)
+        classical[c], hybrid[c], widths[c], axes_choices[c] = pilot_sample_errors(modes, pool, rng)
         rebuilt[c] = rebuild_errors(modes, pool, scales, rng_change)
         if style.CLASSICAL_AMR:
             print(f"{name}: classical AMR {np.mean(classical[c, -1]):.3%}, quantum AMR {quantum[c]:.3%}, "
                   f"hybrid AMR {np.mean(hybrid[c, -1]):.3%}", flush=True)
         else:
-            print(f"{name}: local grid {fixed[c, 1]:.3%}, quantum AMR {quantum[c]:.3%}", flush=True)
+            print(f"{name}: with quantum AMR, pair sum {proposed[c, 0].mean():.2%}, "
+                  f"single random pair {proposed[c, 1].mean():.2%}", flush=True)
 
     DATA.parent.mkdir(exist_ok=True)
-    np.savez_compressed(DATA, fixed=fixed, classical=classical, quantum=quantum, hybrid=hybrid, widths=widths,
-                        axes_choices=axes_choices, rebuilt=rebuilt)
+    np.savez_compressed(DATA, proposed=proposed, fixed=fixed, classical=classical, quantum=quantum, hybrid=hybrid,
+                        widths=widths, axes_choices=axes_choices, rebuilt=rebuilt)
 
 
 # ---------------------------------------------------------------------------
-# Figures. Error bars are one sample standard deviation across the 80 pilot samples.
+# Figures
 # ---------------------------------------------------------------------------
 
 NAMES = [case[0] for case in CASES]
 
 
-# Experiment 1: every grid setup of the coin sum. The classical and hybrid windows come from
-# 1,000 pilot histories; their bars are means and SDs over the 80 windows. Without
-# --classical-amr, only the fixed grids and quantum AMR, which are exact and have no error bars.
-def plot_grid_setups(fixed, classical, quantum, hybrid):
-    colors = style.COLORS
-    series = [("Full-range grid", fixed[:, 0], None, colors["SAGE"]),
-              ("Informed local grid", fixed[:, 1], None, colors["SALMON"]),
-              ("Quantum AMR", quantum, None, colors["INDIGO"])]
-    ylabel = r"Covariance error (\%)"
-
-    # Classical and hybrid AMR, in grid order
-    if style.CLASSICAL_AMR:
-        if np.isnan(classical[:, -1]).any() or np.isnan(hybrid[:, -1]).any():
-            raise ValueError("a 1,000-sample window did not fit the walk")
-        series.insert(2, ("Classical AMR", classical[:, -1].mean(axis=1), classical[:, -1].std(axis=-1, ddof=1),
-                          colors["BURGUNDY"]))
-        series.append(("Hybrid AMR", hybrid[:, -1].mean(axis=1), hybrid[:, -1].std(axis=-1, ddof=1),
-                       colors["GOLD"]))
-        ylabel = r"Covariance error (\%; mean $\pm$ 1 SD, $n=80$)"
-
-    style.grouped_bars(NAMES, series, ylabel, "coin_sum_amr_covariance_error.pdf", height=4.8, log=True)
+# Both proposed steps with quantum AMR on each distribution: means and one sample SD over the 64
+# histories
+def plot_proposed_steps(proposed):
+    series = [(METHODS[key][0], proposed[:, k].mean(axis=-1), proposed[:, k].std(axis=-1, ddof=1), METHODS[key][1])
+              for k, key in enumerate(("coin_sum", "single_pair"))]
+    style.grouped_bars(NAMES, series, r"Covariance error (\%; mean $\pm$ 1 SD)", "amr_covariance_error.pdf",
+                       height=4.6, title="Both with quantum AMR; SD over the 64 histories")
 
 
-# Relative luminance of an RGB(A) colour. Below 0.2, white text contrasts more than ink.
-def luminance(color):
-    return (np.array(color[:3]) ** 2.2) @ [.2126, .7152, .0722]
+# ---------------------------------------------------------------------------
+# The seven data geometries and quantum AMR's grids on each (amr_data_geometries.pdf), drawn with
+# TikZ in the style of the co-author's original sketch. Each panel is the geometry's fixed local
+# grid, 2^8 cells a side and centred on the start. Every grid quantum AMR gives the coin sum, one
+# per value of the counter g, is shaded over the 2^9 cells its registers span, so finer grids nest
+# inside coarser ones. Every grid draws a line every DRAW_STRIDE of its cells (64: the fixed local
+# grid shows 4 cells a side, a quantum AMR grid 8). The dots are positions measured from the
+# coin-sum circuit; the isotropic-exact panel shows instead the 2 SD contour of their distribution.
+# ---------------------------------------------------------------------------
+
+DRAW_SHOTS = 300
+DRAW_STRIDE = 64
+PANEL_CM, GAP_CM = 2.3, .26
+
+DRAWING = r"""\documentclass[border=1pt]{standalone}
+\usepackage{tikz}
+\definecolor{ink}{HTML}{31312B}
+\definecolor{frame}{HTML}{52514E}
+\definecolor{datablue}{HTML}{378ADD}
+\definecolor{gridgreen}{HTML}{639922}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm,
+  coarse/.style={draw=ink,draw opacity=.23,line width=.43pt},
+  fine/.style={draw=ink,draw opacity=.46,line width=.22pt}]
+%s
+\end{tikzpicture}
+\end{document}
+"""
 
 
-# Experiment 1: how often a hybrid AMR window beats quantum AMR alone, by pilot sample count
-def plot_pilot_success(quantum, hybrid):
-    style.apply()
-    win_rate = 100 * (hybrid < quantum[:, None, None]).mean(axis=2)
-    fig, ax = plt.subplots(figsize=(5.8, 4.4))
-    ax.spines[:].set_visible(True)
-    image = ax.imshow(win_rate, aspect="auto", origin="lower", cmap=OLIVE, vmin=0, vmax=100)
+# Positions the coin-sum circuit measures with quantum AMR, in cells of the fixed local grid from
+# the start: a uniformly random history, its pair coins R_ab and isotropic coins e on its own grid
+def circuit_positions(modes, spacing, shots, rng):
+    levels, grid_modes = quantum_amr_modes(modes, spacing)
+    signs, _ = all_histories(modes)
+    branch = rng.integers(len(signs), size=shots)
+    g = disagreements(signs)[branch]
+    history = np.cumsum(np.einsum("snl,slp->snp", signs[branch], grid_modes[g]), axis=1)
 
-    # Print each cell's value, and outline each geometry's best sample count
-    for row, values in enumerate(win_rate):
-        for column, value in enumerate(values):
-            ax.text(column, row, f"{value:.0f}", ha="center", va="center", fontsize=10,
-                    color="white" if luminance(OLIVE(value / 100)) < .2 else style.INK)
-        if values.max() > 0:
-            ax.add_patch(Rectangle((np.argmax(values) - .5, row - .5), 1, 1, fill=False,
-                                   edgecolor=style.COLORS["RUST"], linewidth=2.0))
-
-    # Axes and colour bar
-    ax.set_xticks(np.arange(len(PILOT_SAMPLES)), PILOT_SAMPLES, rotation=45, ha="right")
-    ax.set_yticks(np.arange(len(NAMES)), NAMES)
-    ax.set_xlabel("Initial circuit samples")
-    fig.colorbar(image, ax=ax, shrink=0.8, label="Hybrid AMR windows improving\n" r"on quantum AMR (\%)")
-
-    style.save(fig, "coin_sum_amr_pilot_success.pdf")
+    q = GAMMA2 / (N * (N - 1))
+    coins = rng.choice([-1, 0, 1], p=[q / 2, 1 - q, q / 2], size=(shots, len(PAIRS)))
+    iso = rng.choice([-1, 0, 1], p=[ISO_VAR / 2, 1 - ISO_VAR, ISO_VAR / 2], size=(shots, D))
+    step = sum(coins[:, [k]] * (history[:, a] - history[:, b]) for k, (a, b) in enumerate(PAIRS)) + iso
+    return (history[:, -1] + step) / 2.0 ** levels[g]
 
 
-# Experiment 2: classical AMR window widths and axis choices
-def plot_window_choices(widths, axes_choices):
-    ylabel = r"Covariance error (\%; mean $\pm$ 1 SD)"
-    colors = style.COLORS
+def plot_data_geometries():
+    rng = np.random.default_rng(20261125)
+    half = 1 << (BITS - 1)
+    scale = PANEL_CM / (2 * half)
+    lines = []
 
-    width_colors = [colors["BURGUNDY"], colors["SALMON"], colors["RUST"]]
-    style.grouped_bars(NAMES, [
-        (rf"Window width $= {w}\sigma_k$", widths[:, j].mean(axis=1), widths[:, j].std(axis=-1, ddof=1), color)
-        for j, (w, color) in enumerate(zip(WIDTHS, width_colors))], ylabel, "amr_zoom_limit.pdf")
+    for i, (name, modes, width) in enumerate(CASES):
+        x0 = i * (PANEL_CM + GAP_CM)
+        point = lambda x, y: f"({x0 + (x + half) * scale:.4f},{(y + half) * scale:.4f})"
+        levels, _ = quantum_amr_modes(modes, np.full(D, width / (1 << BITS)))
+        grids = sorted({tuple(level) for level in levels})
 
-    axes_colors = [colors["SALMON"], colors["RUST"], colors["BURGUNDY"]]
-    style.grouped_bars(NAMES, [
-        (label, axes_choices[:, j].mean(axis=1), axes_choices[:, j].std(axis=-1, ddof=1), color)
-        for j, (label, color) in enumerate(zip(AXES_LABELS, axes_colors))], ylabel, "amr_methods.pdf")
+        # Each grid's extent (half its register's 2^9 cells, in fixed-grid cells) and line spacing
+        extents = [np.minimum(2.0 ** (QUANTUM_AMR_BITS - 1) / 2.0 ** np.array(g), half) for g in grids]
+        strides = [DRAW_STRIDE / 2.0 ** np.array(g) for g in grids]
+        for extent in extents:
+            lines.append(rf"\fill[datablue,fill opacity=.18] {point(-extent[0], -extent[1])} rectangle "
+                         rf"{point(extent[0], extent[1])};")
 
+        # The fixed local grid, then every quantum AMR grid's lines, each drawn once over the
+        # longest extent it has in any grid
+        for c in np.arange(-half + DRAW_STRIDE, half, DRAW_STRIDE):
+            lines.append(rf"\draw[coarse] {point(c, -half)} -- {point(c, half)} {point(-half, c)} -- {point(half, c)};")
+        for axis in range(D):
+            reach = {}
+            for extent, stride in zip(extents, strides):
+                for c in np.arange(-extent[axis], extent[axis] + stride[axis] / 2, stride[axis]):
+                    reach[round(c, 6)] = max(reach.get(round(c, 6), 0), extent[1 - axis])
+            for c, r in sorted(reach.items()):
+                ends = (point(c, -r), point(c, r)) if axis == 0 else (point(-r, c), point(r, c))
+                lines.append(rf"\draw[fine] {ends[0]} -- {ends[1]};")
 
-# Experiment 3: classical AMR rebuild thresholds when the walk narrows and when it broadens
-def plot_rebuild_thresholds(rebuilt):
-    ylabel = r"Covariance error (\%; mean $\pm$ 1 SD)"
-    colors = [style.COLORS["BURGUNDY"], style.COLORS["SALMON"], style.COLORS["RUST"]]
+        # The measured positions, or for isotropic-exact the 2 SD contour of their distribution
+        positions = circuit_positions(modes, np.full(D, width / (1 << BITS)), DRAW_SHOTS, rng)
+        if name == "isotropic-exact":
+            covariance = np.cov(circuit_positions(modes, np.full(D, width / (1 << BITS)), 200_000, rng).T)
+            values, vectors = np.linalg.eigh(covariance)
+            angle = np.degrees(np.arctan2(vectors[1, 1], vectors[0, 1]))
+            lines.append(rf"\draw[gridgreen,line width=.7pt,dash pattern=on 1.6pt off 1.1pt,rotate around={{{angle:.2f}:{point(0, 0)}}}] "
+                         rf"{point(0, 0)} ellipse ({2 * np.sqrt(values[1]) * scale:.4f} and {2 * np.sqrt(values[0]) * scale:.4f});")
+        else:
+            lines.append(r"\fill[datablue,fill opacity=.75] " + " ".join(
+                f"{point(x, y)} circle (.022)" for x, y in positions) + ";")
 
-    for s, filename in enumerate(["amr_refinement_criterion.pdf", "amr_unrefinement_criterion.pdf"]):
-        style.grouped_bars(NAMES, [
-            (rf"Width-change threshold $= {100 * threshold:g}\%$",
-             rebuilt[:, s, j].mean(axis=1), rebuilt[:, s, j].std(axis=-1, ddof=1), color)
-            for j, (threshold, color) in enumerate(zip(THRESHOLDS, colors))], ylabel, filename)
+        # The frame and the title: the name, and how many grids quantum AMR uses
+        lines.append(rf"\draw[frame,line width=.43pt] {point(-half, -half)} rectangle {point(half, half)};")
+        count = f"{len(grids)} grid" + ("s" if len(grids) > 1 else "")
+        lines.append(rf"\node[anchor=south,align=center,font=\small,inner sep=2pt] at ({x0 + PANEL_CM / 2:.4f},{PANEL_CM:.4f}) "
+                     rf"{{{name}\\{count}}};")
 
-
-# A sketch of "tilted": the same covariance eigenvalues as "axis-aligned", rotated
-def plot_tilted_geometry():
-    tilted = MODES.T @ MODES
-    tilted = tilted / np.max(np.linalg.eigvalsh(tilted))
-
-    style.apply()
-    fig, ax = plt.subplots(figsize=(4.4, 3.5))
-    for covariance, color, label, line in (
-            (tilted, style.COLORS["BURGUNDY"], "Tilted modes", "-"),
-            (np.diag(np.linalg.eigvalsh(tilted)), style.COLORS["SAGE"], "Axis-aligned modes", "--")):
-        values, vectors = np.linalg.eigh(covariance)
-        angle = np.degrees(np.arctan2(vectors[1, 1], vectors[0, 1]))
-
-        # Two contours per covariance
-        for scale, alpha in ((1.0, .95), (1.7, .72)):
-            ax.add_patch(Ellipse((0, 0), 2 * scale * np.sqrt(values[1]), 2 * scale * np.sqrt(values[0]),
-                                 angle=angle, fill=False, edgecolor=color, linewidth=1.25,
-                                 linestyle=line, alpha=alpha, label=label if scale == 1.0 else None))
-
-    ax.set(xlim=(-2.0, 2.0), ylim=(-2.0, 2.0), xlabel="Parameter 1", ylabel="Parameter 2", aspect="equal")
-    style.legend_below(ax, ncol=2)
-    style.save(fig, "coin_sum_amr_tilted_geometry.pdf")
+    with tempfile.TemporaryDirectory(prefix="quovar-geometries-") as build:
+        document = Path(build) / "amr_data_geometries.tex"
+        document.write_text(DRAWING % "\n".join(lines))
+        result = subprocess.run(["pdflatex", "-interaction=nonstopmode", "-halt-on-error", document.name],
+                                cwd=build, capture_output=True, text=True)
+        if result.returncode:
+            raise RuntimeError(f"could not compile amr_data_geometries.tex:\n{result.stdout[-3000:]}")
+        style.FIGURES.mkdir(exist_ok=True)
+        (style.FIGURES / "amr_data_geometries.pdf").write_bytes(document.with_suffix(".pdf").read_bytes())
 
 
 def plot():
     with np.load(DATA) as saved:
-        fixed, classical, quantum, hybrid, widths, axes_choices, rebuilt = (100 * saved[key] for key in (
-            "fixed", "classical", "quantum", "hybrid", "widths", "axes_choices", "rebuilt"))
+        proposed = 100 * saved["proposed"]
 
-    plot_grid_setups(fixed, classical, quantum, hybrid)
-    plot_tilted_geometry()
-
-    # Classical AMR's own experiments, and how often a hybrid AMR window beats quantum AMR alone
-    if style.CLASSICAL_AMR:
-        plot_window_choices(widths, axes_choices)
-        plot_rebuild_thresholds(rebuilt)
-        plot_pilot_success(quantum, hybrid)
+    plot_proposed_steps(proposed)
+    plot_data_geometries()
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 # Do repeated steps of the two proposed methods, the coin sum and the single random pair, become
-# Gaussian? (coin_sum_clt_convergence.pdf)
+# Gaussian? (clt_convergence.pdf)
 #
 #   python3.12 clt_convergence.py              # recompute (about 5 minutes) and plot
 #   python3.12 clt_convergence.py --plot-only  # redraw from data/clt_convergence.npz
@@ -13,8 +13,8 @@ from matplotlib import pyplot as plt
 
 import plot_style as style
 from covariance_methods import METHODS
-from walk import (BITS, D, GAMMA2, ISO_VAR, LOCAL_GRID, MODES, N, SINGLE_RANDOM_PAIR, random_pair_covariance,
-                  run_walk, scaled_modes)
+from walk import (D, GAMMA2, ISO_VAR, LOCAL_GRID, MODES, N, QUANTUM_AMR_BITS, SINGLE_RANDOM_PAIR,
+                  random_pair_covariance, run_walk, scaled_modes)
 
 
 DATA = Path(__file__).parent / "data" / "clt_convergence.npz"
@@ -39,7 +39,7 @@ def step_covariance(random_pairs, history, spacing):
     base = LOCAL_GRID[2]
     levels = np.rint(np.log2(base / spacing)).astype(int)[None]
     grid_modes, step_modes = (scaled_modes(MODES, base, levels, scale)[0] for scale in (1., random_pairs[2]))
-    increments = np.diff(history, axis=0, prepend=np.full((1, D), 1 << (BITS - 1)))
+    increments = np.diff(history, axis=0, prepend=np.full((1, D), 1 << (QUANTUM_AMR_BITS - 1)))
     signs = increments @ np.linalg.inv(grid_modes)
     if not np.allclose(np.abs(signs), 1):
         raise ValueError("the history does not come from +-1 coins on this grid")
@@ -91,15 +91,15 @@ def sliced_wasserstein(samples, seed, n_bootstrap=48, sample_size=8192, n_direct
 
 def run(shots=100_000):
     # Walks with L steps use fresh coins for every step and the same history, each branch on its
-    # quantum AMR refinement of the local grid. The 8-bit position register wraps around for
-    # L >= 2, so 32 record qubits hold the summed step. With the 2-qubit counter, the working width
-    # is 25 + 10L for the coin sum and 26 + 7L for the single random pair; at L = 16 they use 217
-    # and 170 qubits with the records.
+    # quantum AMR refinement of the local grid. The 9-bit position register holds one step but can
+    # wrap around for L >= 2, so 32 record qubits hold the summed step. With the 2-qubit counter,
+    # the working width is 27 + 10L for the coin sum and 28 + 7L for the single random pair; at
+    # L = 16 they use 219 and 172 qubits with the records.
     distances = {}
     for key, (random_pairs, seeds, bootstrap_seed) in WALKS.items():
         distances[key] = []
         for i, (steps, seed) in enumerate(zip(STEPS, seeds)):
-            history, step, spacing = run_walk(BITS, LOCAL_GRID, shots, seed, steps=steps, record_bits=16,
+            history, step, spacing = run_walk(QUANTUM_AMR_BITS, LOCAL_GRID, shots, seed, steps=steps, record_bits=16,
                                               quantum_amr=True, random_pairs=random_pairs)
             distances[key].append(sliced_wasserstein(whitened_steps(random_pairs, history, step, spacing, steps),
                                                      bootstrap_seed + i))
@@ -144,7 +144,7 @@ def plot():
     style.legend_below(ax, [handles[i] for i in order], [labels[i] for i in order],
                        title=r"All with quantum AMR; mean $\pm$ 1 bootstrap SD")
 
-    style.save(fig, "coin_sum_clt_convergence.pdf")
+    style.save(fig, "clt_convergence.pdf")
 
 if __name__ == "__main__":
     if "--plot-only" not in sys.argv:

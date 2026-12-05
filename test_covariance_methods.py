@@ -13,6 +13,8 @@ from circuit_costs import (amplitude_estimation, covariance_preparation, hadamar
                            swap_test)
 from covariance_methods import READOUTS, amplitude_estimates, pair_products, phase_states, readout
 import covariance_methods as methods
+import random_pairs
+import walk_distributions
 
 
 # Exact probability that a circuit's last (ancilla) qubit reads `outcome`
@@ -155,6 +157,19 @@ class CovarianceMethodTests(unittest.TestCase):
 
         phase = Statevector.from_instruction(qc).probabilities([qc.num_qubits - 2, qc.num_qubits - 1])
         np.testing.assert_allclose(phase, [0, .5, 0, .5], atol=1e-10)
+
+    # The walk-distribution experiment scores the main distribution exactly as the main comparison
+    def test_walk_distributions_match_the_main_comparison(self):
+        main = walk_distributions.errors(walk_distributions.MODES)
+        np.testing.assert_allclose(main, random_pairs.covariance_errors()[:2], atol=1e-12)
+
+        # Rotating or reflecting the mode index preserves the covariance. A finite Bernoulli
+        # walk can still change its distribution, so this test checks only the covariance.
+        rng = np.random.default_rng(3)
+        modes = walk_distributions.random_modes(30, 5, .5, rng)
+        covariance = walk_distributions.rotation(30) @ np.diag([1, 1 / 25]) @ walk_distributions.rotation(30).T
+        long_axis = np.linalg.eigvalsh(walk_distributions.MODES.T @ walk_distributions.MODES)[1]
+        np.testing.assert_allclose(modes.T @ modes, .25 * long_axis * covariance, atol=1e-18)
 
 
 if __name__ == "__main__":

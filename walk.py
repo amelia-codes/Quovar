@@ -1,4 +1,4 @@
-# The walk and its two proposed steps, the covariance-scaled coin sum and the single random pair:
+# The walk and its two proposed steps, the pair sum and the single random pair:
 # their circuits, an exact sampler for them, and their grids. Classical AMR chooses a window from a
 # pilot walk; quantum AMR refines each branch's grid inside the circuit; hybrid AMR does both,
 # refining inside a classical AMR window. Both steps read the history straight from the walk's own
@@ -60,8 +60,11 @@ SINGLE_RANDOM_PAIR = random_pair_draws(1)
 INDEX_BITS = (len(PAIRS) - 1).bit_length()
 UNIFORM_PAIRS = np.pad(np.full(len(PAIRS), len(PAIRS) ** -.5), (0, (1 << INDEX_BITS) - len(PAIRS)))
 
-# Register widths of the final walk and of the coarse pilot walk
+# Register widths of the final walk and of the coarse pilot walk. With quantum AMR the position
+# registers have one more bit, so that every branch can refine as far as on the fixed grid's 8 bits
+# while its final position still fits (quantum_amr_modes).
 BITS = 8
+QUANTUM_AMR_BITS = BITS + 1
 PILOT_BITS = 6
 
 # The fixed local grid (centre, axes, spacing): 256 cells across 0.08 around the start. Quantum
@@ -285,13 +288,20 @@ def add_random_pairs(qc, position, record, prep, parity, counter, step_modes, ra
 # A coin is drawn when H or RY acts on a fresh |0> qubit, and after that the qubit may only
 # be a control. Controlled X gates only permute basis states, so no two paths ever interfere
 # and drawing the coins classically gives exactly the circuit's measurement distribution.
-def sample_circuit(qc, shots, seed):
+#
+# With `failures`, one probability per instruction, each gate fails independently in each shot
+# and leaves its qubits fully depolarized (noisy_convergence.py). A Z error only puts a phase on a
+# path, and no later gate turns phases into probabilities, so only the bit flips matter: a failed
+# gate's qubits take random values. The failures come from their own random stream, so the coins
+# are the same as without noise.
+def sample_circuit(qc, shots, seed, failures=None):
     rng = np.random.default_rng(seed)
+    noise = np.random.default_rng([seed, 1]) if failures is not None else None
     bits = np.zeros((qc.num_qubits, shots), dtype=bool)
     used = np.zeros(qc.num_qubits, dtype=bool)
     coin = np.zeros(qc.num_qubits, dtype=bool)
 
-    for instruction in qc.data:
+    for index, instruction in enumerate(qc.data):
         gate = instruction.operation
         qubits = [qc.find_bit(q).index for q in instruction.qubits]
         *controls, target = qubits
@@ -305,15 +315,14 @@ def sample_circuit(qc, shots, seed):
             value = rng.choice(len(probabilities), size=shots, p=probabilities / probabilities.sum())
             bits[qubits] = (value >> np.arange(len(qubits))[:, None]) & 1
             coin[qubits] = used[qubits] = True
-            continue
 
         # A fresh coin
-        if gate.name in ("h", "ry"):
+        elif gate.name in ("h", "ry"):
             if used[target]:
                 raise ValueError("a coin must be prepared on a fresh qubit")
             p_one = .5 if gate.name == "h" else np.sin(float(gate.params[0]) / 2) ** 2
             bits[target] = rng.random(shots) < p_one
-            coin[target] = True
+            coin[target] = used[target] = True
 
         # A (multi-)controlled X, whose controls may be open (Qiskit names those *_o<ctrl_state>)
         elif gate.name.split("_o")[0] in ("x", "cx", "ccx", "mcx", "mcx_gray"):
@@ -322,10 +331,17 @@ def sample_circuit(qc, shots, seed):
             state = getattr(gate, "ctrl_state", (1 << len(controls)) - 1)
             wanted = ((state >> np.arange(len(controls))) & 1).astype(bool)
             bits[target] ^= np.all(bits[controls] == wanted[:, None], axis=0)
+            used[target] = True
 
         else:
             raise ValueError(f"unsupported gate: {gate.name}")
-        used[target] = True
+
+        # The shots in which this gate failed: their copies of its qubits become random
+        if failures is not None and failures[index]:
+            count = noise.binomial(shots, failures[index])
+            if count:
+                failed = noise.choice(shots, count, replace=False)
+                bits[np.ix_(qubits, failed)] = noise.random((len(qubits), count)) < .5
 
     return bits
 
@@ -364,14 +380,15 @@ def to_physical(points, grid, bits):
 # Sample the walk on a grid. Returns the history in grid units, shape (shots, N, D), the
 # recorded total coin-sum step in grid units, shape (shots, D), or None if nothing is recorded,
 # and each shot's grid spacing, shape (shots, D). With quantum_amr, each branch refines the
-# grid inside the circuit, and its positions count from the start at the register's centre.
+# grid for the walk's own step inside the circuit, and its positions count from the start at the
+# register's centre; such walks use QUANTUM_AMR_BITS.
 def run_walk(bits, grid, shots, seed, modes=MODES, steps=1, record_bits=0, quantum_amr=False, random_pairs=None):
     # Round the start and the modes to the grid (to each branch's grid with quantum AMR), then
     # build and sample the circuit
     center, axes, spacing = grid
     if quantum_amr:
         start = np.full(D, 1 << (bits - 1))
-        levels, grid_modes = quantum_amr_modes(modes @ axes, spacing, bits)
+        levels, grid_modes = quantum_amr_modes(modes @ axes, spacing, bits, random_pairs)
     else:
         start = to_grid(XI0, grid, bits)
         levels, grid_modes = np.zeros((1, D), dtype=int), np.rint(modes @ axes / spacing).astype(int)[None]
@@ -393,10 +410,10 @@ def run_walk(bits, grid, shots, seed, modes=MODES, steps=1, record_bits=0, quant
     return history, step, spacing / 2.0 ** levels[g]
 
 
-# The modes along the grid's axes, scaled by \beta and then rounded on each refinement level,
-# shape (levels, D, D); with \beta = 1 these are the grid modes themselves
-def scaled_modes(modes, spacing, levels, scale):
-    return np.rint(scale * modes[None] * 2.0 ** levels[:, None, :] / spacing).astype(int)
+# The modes along the grid's axes, scaled by \beta and then rounded on each refinement level of
+# ratio r, shape (levels, D, D); with \beta = 1 these are the grid modes themselves
+def scaled_modes(modes, spacing, levels, scale, ratio=2.):
+    return np.rint(scale * modes[None] * ratio ** levels[:, None, :] / spacing).astype(int)
 
 
 # Exact lattice covariance of a random-pair step with K draws on a branch with these preparatory
@@ -427,12 +444,37 @@ def pilot_histories(modes=MODES, width=.08, shots=20_000, seed=11):
     return to_physical(history, grid, PILOT_BITS)
 
 
+# Does every rounded history and every final position of one step fit this grid? The
+# largest displacement in each coordinate is attained by moving every pair in its direction.
+def fits_grid(modes, grid, bits=BITS, random_pairs=None):
+    _, axes, spacing = grid
+    signs, _ = all_histories(modes)
+    history = np.cumsum(signs @ np.rint(modes @ axes / spacing).astype(int), axis=1)
+    start = to_grid(XI0, grid, bits)
+    if random_pairs is None:
+        reach = sum(np.abs(history[:, a] - history[:, b]) for a, b in PAIRS) + 1
+    else:
+        scaled = np.cumsum(signs @ np.rint(random_pairs[2] * modes @ axes / spacing).astype(int), axis=1)
+        reach = random_pairs[0] * np.max([np.abs(scaled[:, a] - scaled[:, b]) for a, b in PAIRS], axis=0) + 1
+    final = start + history[:, -1]
+    return bool(np.all((history + start >= 0) & (history + start < 1 << bits))
+                and np.all((start >= 0) & (start < 1 << bits))
+                and np.all((final - reach >= 0) & (final + reach < 1 << bits)))
+
+
 # The classical AMR window: centred on the histories' mean, aligned with their principal axes,
-# with the 2^BITS cells spanning `width` standard deviations along each axis
-def amr_window(histories, width=16):
+# and initially spanning `width` standard deviations. Widen until both proposed steps fit.
+# `modes` are the known preparatory modes, also used to compile the walk.
+def amr_window(histories, width=16, modes=MODES):
     points = histories.reshape(-1, D)
     variances, axes = np.linalg.eigh(np.cov(points.T))
-    return points.mean(axis=0), axes, np.sqrt(variances) * width / (1 << BITS)
+    if np.any(variances <= 0) or width <= 0:
+        raise ValueError("the AMR window needs positive spreads and width")
+    center, spacing = points.mean(axis=0), np.sqrt(variances) * width / (1 << BITS)
+    while not all(fits_grid(modes, (center, axes, spacing), random_pairs=method)
+                  for method in (None, SINGLE_RANDOM_PAIR)):
+        spacing *= 2
+    return center, axes, spacing
 
 
 # ---------------------------------------------------------------------------
@@ -440,29 +482,53 @@ def amr_window(histories, width=16):
 # Refining the fixed local grid is quantum AMR; refining a classical AMR window is hybrid AMR.
 # ---------------------------------------------------------------------------
 
-# With two coins per step (d = 2), a branch's path length in coordinate k is
-#   \sum_{i=1}^{N} \lvert \bm\xi^{(i)} - \bm\xi^{(i-1)} \rvert_k = (N - g) \lvert v_{1k} + v_{2k} \rvert
-#                                                              + g \lvert v_{1k} - v_{2k} \rvert,
-# where g is the number of steps whose two coins disagree and v_{\ell k} is coordinate k of \mathbf v_\ell.
-# For each g, the branch uses the finest power-of-two refinement \delta_k / 2^{z_k(g)} of the base
-# grid's spacing at which that path length stays below half the register, 2^{n-1} cells; its
-# history and every pair difference then fit around the start.
-# `modes` are given along the base grid's axes. Returns the refinement levels, shape (N + 1, D),
-# and the modes in each branch's grid units, shape (N + 1, D, D), for make_walk.
-def quantum_amr_modes(modes, spacing, bits=BITS, finest=12):
+# Each branch refines along each coordinate k as far as its whole walk still fits the register:
+# the history and the final position \bm\xi^{(N)} + \bm\Delta^{(N+1)}, which a register that is too
+# small would wrap around to a wrong sample. Counting from the start at the register's centre, the
+# largest offset over every outcome of the step is
+#   \max_i \lvert \xi^{(i)}_k \rvert \quad \text{and} \quad \lvert \xi^{(N)}_k \rvert
+#     + \sum_{a<b} \lvert \xi^{(a)}_k - \xi^{(b)}_k \rvert + 1                      (coin sum)
+#     + K \max_{a<b} \lvert \tilde\xi^{(a)}_k - \tilde\xi^{(b)}_k \rvert + 1               (K random pairs),
+# with every moving coin in the direction of \xi^{(N)}_k and \tilde{\bm\xi} the history from the modes
+# scaled by \beta. Both must stay below 2^{n-1}. The history is fixed by its coins, and with two
+# coins per step (d = 2) a step moves by \pm(\mathbf v_1 + \mathbf v_2) or \pm(\mathbf v_1 - \mathbf v_2),
+# so g, the number of steps whose two coins disagree, sets each branch's path length
+#   \sum_{i=1}^{N} \lvert \xi^{(i)}_k - \xi^{(i-1)}_k \rvert = (N - g) \lvert v_{1k} + v_{2k} \rvert + g \lvert v_{1k} - v_{2k} \rvert.
+# For each g, every branch with that g uses the finest refinement \delta_k / r^{z_k(g)} of the base
+# grid's spacing (r = 2) on which all of them fit. Refinement stops at r^{z} = 2^finest.
+#
+# quantum_amr_settings.py also tries the older rule, `fill`: the path length below that fraction of
+# the register's 2^n cells, which bounds the history but not the step. `modes` are given along the
+# base grid's axes; random_pairs (walk.random_pair_draws) is None for the coin sum. Returns the
+# refinement levels z_k(g), shape (N + 1, D), and the modes in each branch's grid units, shape
+# (N + 1, D, D), for make_walk.
+def quantum_amr_modes(modes, spacing, bits=QUANTUM_AMR_BITS, random_pairs=None, finest=12, ratio=2., fill=None):
     levels = np.zeros((N + 1, D), dtype=int)
     grid_modes = np.zeros((N + 1, D, D), dtype=int)
+    signs, _ = all_histories(modes)
+    branch_g = disagreements(signs)
 
     for g, p in itertools.product(range(N + 1), range(D)):
-        # Every level whose path length fits; the branch uses the finest
-        fitting = []
-        for level in range(finest + 1):
-            column = np.rint(modes[:, p] * 2**level / spacing[p]).astype(int)
-            if (N - g) * abs(column[0] + column[1]) + g * abs(column[0] - column[1]) < 1 << (bits - 1):
-                fitting.append((level, column))
-        if not fitting:
+        # Every level whose walk fits; the branches use the finest
+        fitting = None
+        for level in range(round(finest / np.log2(ratio)) + 1):
+            column = np.rint(modes[:, p] * ratio**level / spacing[p]).astype(int)
+            if fill is not None:
+                fits = (N - g) * abs(column[0] + column[1]) + g * abs(column[0] - column[1]) < fill * (1 << bits)
+            else:
+                history = np.cumsum(signs[branch_g == g] @ column, axis=1)
+                if random_pairs is None:
+                    reach = sum(np.abs(history[:, a] - history[:, b]) for a, b in PAIRS)
+                else:
+                    scaled = np.rint(random_pairs[2] * modes[:, p] * ratio**level / spacing[p]).astype(int)
+                    scaled = np.cumsum(signs[branch_g == g] @ scaled, axis=1)
+                    reach = random_pairs[0] * np.max([np.abs(scaled[:, a] - scaled[:, b]) for a, b in PAIRS], axis=0)
+                fits = max(np.abs(history).max(), (np.abs(history[:, -1]) + reach + 1).max()) < 1 << (bits - 1)
+            if fits:
+                fitting = level, column
+        if fitting is None:
             raise ValueError("the walk does not fit the base grid")
-        levels[g, p], grid_modes[g, :, p] = fitting[-1]
+        levels[g, p], grid_modes[g, :, p] = fitting
 
     return levels, grid_modes
 
@@ -473,10 +539,11 @@ def disagreements(signs):
 
 
 # The grid of the branch with these preparatory signs, shape (..., N, D), when it refines the
-# base grid: the base grid's axes, a finer spacing, and centred on the start
-def quantum_amr_grid(signs, grid, modes=MODES):
+# base grid for the coin sum (random_pairs None) or random pairs: the base grid's axes, a finer
+# spacing, and centred on the start
+def quantum_amr_grid(signs, grid, modes=MODES, random_pairs=None):
     center, axes, spacing = grid
-    levels, _ = quantum_amr_modes(modes @ axes, spacing)
+    levels, _ = quantum_amr_modes(modes @ axes, spacing, random_pairs=random_pairs)
     return XI0, axes, spacing / 2.0 ** levels[disagreements(signs)]
 
 

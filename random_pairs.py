@@ -24,7 +24,7 @@ from qiskit.circuit.library import MCXGate, StatePreparation
 import plot_style as style
 from clt_convergence import sliced_wasserstein, whitened_steps
 from covariance_methods import METHODS, grid_history
-from walk import (BITS, D, GAMMA2, ISO_VAR, LOCAL_GRID, MODES, UNIFORM_PAIRS, all_histories, make_walk,
+from walk import (D, GAMMA2, ISO_VAR, LOCAL_GRID, MODES, QUANTUM_AMR_BITS, UNIFORM_PAIRS, all_histories, make_walk,
                   quantum_amr_grid, quantum_amr_modes, random_pair_covariance, random_pair_draws, run_walk,
                   scaled_modes)
 
@@ -41,17 +41,18 @@ def covariance_errors():
     errors = np.empty((len(DRAWS) + 1, 64))
     for b, (signs, history) in enumerate(zip(*all_histories())):
         target = GAMMA2 * np.cov(history.T)
-        center, axes, spacing = grid = quantum_amr_grid(signs, LOCAL_GRID)
-        basis = axes @ np.diag(spacing)
 
-        # The coin sum first, then each number of draws
-        lattice = [GAMMA2 * np.cov(grid_history(signs, grid).T) + ISO_VAR * np.eye(D)]
-        for draws in DRAWS:
-            random_pairs = random_pair_draws(draws)
-            step_modes = np.rint(random_pairs[2] * MODES @ axes / spacing).astype(int)
-            lattice.append(random_pair_covariance(signs, step_modes, random_pairs))
-        for k, covariance in enumerate(lattice):
-            errors[k, b] = np.linalg.norm(basis @ covariance @ basis.T - target) / np.linalg.norm(target)
+        # The coin sum first, then each number of draws, each on the branch's grid refined for its
+        # own step: more draws can reach further, so they may need a coarser grid
+        for k, random_pairs in enumerate([None] + [random_pair_draws(draws) for draws in DRAWS]):
+            center, axes, spacing = grid = quantum_amr_grid(signs, LOCAL_GRID, random_pairs=random_pairs)
+            if random_pairs is None:
+                lattice = GAMMA2 * np.cov(grid_history(signs, grid).T) + ISO_VAR * np.eye(D)
+            else:
+                step_modes = np.rint(random_pairs[2] * MODES @ axes / spacing).astype(int)
+                lattice = random_pair_covariance(signs, step_modes, random_pairs)
+            basis = axes @ np.diag(spacing)
+            errors[k, b] = np.linalg.norm(basis @ lattice @ basis.T - target) / np.linalg.norm(target)
 
     return errors
 
@@ -64,8 +65,8 @@ def covariance_errors():
 def gaussianity(shots=100_000):
     distances = []
     for k, random_pairs in enumerate([None] + [random_pair_draws(draws) for draws in DRAWS]):
-        history, step, spacing = run_walk(BITS, LOCAL_GRID, shots, 80 + k, record_bits=16, quantum_amr=True,
-                                          random_pairs=random_pairs)
+        history, step, spacing = run_walk(QUANTUM_AMR_BITS, LOCAL_GRID, shots, 80 + k, record_bits=16,
+                                          quantum_amr=True, random_pairs=random_pairs)
         distances.append(sliced_wasserstein(whitened_steps(random_pairs, history, step, spacing, 1), 20261125 + k))
     return np.array(distances)
 
@@ -97,15 +98,16 @@ def cx_count(gate, width):
 
 def costs():
     spacing = LOCAL_GRID[2]
-    levels, grid_modes = quantum_amr_modes(MODES, spacing)
-    start = np.full(D, 1 << (BITS - 1))
+    start = np.full(D, 1 << (QUANTUM_AMR_BITS - 1))
     synthesis = {"prep": cx_count(StatePreparation(UNIFORM_PAIRS), 2)}
 
     qubits, cx = [], []
     for random_pairs in [None] + [random_pair_draws(draws) for draws in DRAWS]:
+        levels, grid_modes = quantum_amr_modes(MODES, spacing, random_pairs=random_pairs)
         step_modes = None if random_pairs is None else scaled_modes(MODES, spacing, levels, random_pairs[2])
-        one, two = (make_walk(BITS, start, grid_modes, steps, random_pairs=random_pairs and random_pairs[:2],
-                              step_modes=step_modes)[0] for steps in (1, 2))
+        one, two = (make_walk(QUANTUM_AMR_BITS, start, grid_modes, steps,
+                              random_pairs=random_pairs and random_pairs[:2], step_modes=step_modes)[0]
+                    for steps in (1, 2))
         profile = gate_profile(two)
         profile.subtract(gate_profile(one))
         for kind in profile:
