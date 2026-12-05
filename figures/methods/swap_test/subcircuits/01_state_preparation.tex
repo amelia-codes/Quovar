@@ -1,0 +1,33 @@
+% U_psi: a Hadamard on the flag, then x/|x| loaded when the flag is 0 and y/|y| when it is 1.
+% U_phi: R_y(theta_phi) with theta_phi = -2 arctan(|y| / |x|), giving (|x||0> - |y||1>)/sqrt Z.
+% U_x and U_y are amplitude encodings, as in the Hadamard test's subcircuit.
+%
+% Only the drawing: \input it inside your own figure. Suggested caption and label:
+%   State preparation for the SWAP test: $U_\psi$ loads $\hat x$ or $\hat y$ according to the flag,
+%   and $U_\phi$ weights the flag by the column norms, with $\theta_\phi=-2\arctan(| y|/| x|)$.
+%   \label{fig:swap-test-states}
+%
+% Needs only graphicx in the preamble: drawn with quantikz when it is loaded, and
+% otherwise included from rendered/01_state_preparation.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../../style}%
+\begin{qvfit}
+\ifqvQuantikz
+\begin{quantikz}[qv diagram,row sep=.6cm,column sep=.55cm]
+\lstick{$\lvert0\rangle_{\mathrm{data}}$}
+  & \gate[wires=2,style={qv hist,qv definition}]{U_\psi}
+  & \qw
+  & \gate[wires=2,style={qv equals}]{=}\setwiretype{n}
+  & {}
+  & \setwiretype{q}\qw & \gate[style={qv hist}]{U_{\hat x}} & \gate[style={qv hist}]{U_{\hat y}} & \qw \\
+\lstick{$\lvert0\rangle_{f}$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \gate[style={qv coin}]{H}\setwiretype{q} & \octrl{-1} & \ctrl{-1} & \qw \\
+\lstick{$\lvert0\rangle_{\phi}$}
+  & \gate[style={qv hist,qv definition}]{U_\phi}
+  & \qw
+  & \gate[style={qv equals}]{=}\setwiretype{n}
+  & {}
+  & \gate[style={qv hist}]{R_y(\theta_\phi)}\setwiretype{q} & \qw & \qw & \qw
+\end{quantikz}
+\else\qvRendered{01_state_preparation}\fi
+\end{qvfit}%

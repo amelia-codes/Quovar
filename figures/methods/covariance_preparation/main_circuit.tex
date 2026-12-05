@@ -1,0 +1,23 @@
+% Covariance matrix preparation (circuit_costs.covariance_preparation): one coordinate qubit and
+% two history-index qubits for d = 2, N = 3. b = 0 reads the diagonal of rho, b = 1 the off-diagonal;
+% the trace comes from a pair-product circuit on squared distances.
+%
+% Only the drawing: \input it inside your own figure*. Suggested caption and label:
+%   Covariance-preparation circuit. $U_X$ loads the centred history so that the coordinate qubit
+%   holds $\rho=\widehat\Sigma_N/\mathrm{tr}\,\widehat\Sigma_N$; it is measured in the $Z$ basis ($b=0$) or
+%   the $X$ basis ($b=1$), and a trace circuit supplies $\mathrm{tr}\,\widehat\Sigma_N$.
+%   \label{fig:covariance-preparation-circuit}
+%
+% Needs only graphicx in the preamble: drawn with quantikz when it is loaded, and
+% otherwise included from rendered/main_circuit.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../style}%
+\begin{qvfit}
+\ifqvQuantikz
+\begin{quantikz}[qv diagram,row sep={0.7cm,between origins},column sep=0.5cm]
+\lstick{$\lvert0\rangle_{\mathrm{coordinate}}$}
+  & \gate[wires=2,style={qv hist}]{U_X} & \gate[style={qv coin}]{H^{b}} & \meter{} & \setwiretype{c}\rstick{$\widetilde\rho$} \\
+\lstick{$\lvert0\rangle^{\otimes\lceil\log_2N\rceil}_{\mathrm{history}}$}
+  & & \qw & \qw & \rstick{traced out}
+\end{quantikz}
+\else\qvRendered{main_circuit}\fi
+\end{qvfit}%

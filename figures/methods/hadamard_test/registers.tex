@@ -1,0 +1,30 @@
+% The registers of the Hadamard test's circuits (circuit_costs.hadamard_test and
+% pair_product_circuit): what each holds and its width in qubits, in the paper's notation. The
+% circuits run one after another, so the method needs only the widest; none depends on the grid.
+% Our runs (d = 2, N = 3) use 5 qubits (circuit_costs.py).
+%
+% Only the table: \input it inside your own table. Suggested caption and label:
+%   Qubit registers of the Hadamard test's circuits. The circuits run one after another, so the
+%   method needs as many qubits as its widest: 5 for $d=2$ and $N=3$.
+%   \label{tbl:hadamard-test-registers}
+%
+% Needs nothing in the preamble; its rules are booktabs' when booktabs is loaded.
+\input{\CurrentFilePath/../style}%
+\begin{tabular}{@{}lp{0.55\linewidth}l@{}}
+\qvTopRule
+Register & Purpose & Qubits \\
+\qvMidRule
+\qvGroup{Hadamard-test circuit, once for each pair of parameters $k<l$}
+\qvRegister{data}{Centred column $k$ of $X_N$ when $a$ is 0 and column $l$ when it is 1, amplitude-encoded}{$\lceil\log_2N\rceil$}
+\qvRegister{$a$}{Hadamard-test ancilla, measured}{$1$}
+\qvTotal{Circuit}{\lceil\log_2N\rceil+1}
+\qvMidRule
+\qvGroup{Variance circuit $U_{\mathrm{var}}^{(k)}$, once for each parameter $k$}
+\qvRegister{$i$}{First sample of a pair, uniform over the $N$}{$\lceil\log_2N\rceil$}
+\qvRegister{$j$}{Second sample, likewise}{$\lceil\log_2N\rceil$}
+\qvRegister{$a$}{Value ancilla, measured: reads 1 at a rate set by the mean of $(\xi^{(i)}_k-\xi^{(j)}_k)^2/2$}{$1$}
+\qvTotal{Circuit}{2\lceil\log_2N\rceil+1}
+\qvMidRule
+\qvTotal{Widest circuit}{2\lceil\log_2N\rceil+1}
+\qvBottomRule
+\end{tabular}%

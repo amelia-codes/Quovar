@@ -1,6 +1,6 @@
-# Both proposed steps with quantum AMR on seven data geometries (amr_covariance_error.pdf), scored
+# Both proposed steps with quantum AMR on seven data geometries (amr/amr_covariance_error.pdf), scored
 # per history as in covariance_methods.py (walk_distributions.errors), and the seven data geometries
-# with the grids quantum AMR gives each (amr_data_geometries.pdf, drawn with TikZ).
+# with the grids quantum AMR gives each (amr/amr_data_geometries.pdf, drawn with TikZ).
 #
 # Three more experiments on the coin sum tune classical AMR, scored by the error of its covariance
 # averaged over the 64 histories. They have no figure; their results are saved to data/amr.npz, and
@@ -223,7 +223,7 @@ NAMES = [case[0] for case in CASES]
 def plot_proposed_steps(proposed):
     series = [(METHODS[key][0], proposed[:, k].mean(axis=-1), proposed[:, k].std(axis=-1, ddof=1), METHODS[key][1])
               for k, key in enumerate(("coin_sum", "single_pair"))]
-    style.grouped_bars(NAMES, series, r"Covariance error (\%; mean $\pm$ 1 SD)", "amr_covariance_error.pdf",
+    style.grouped_bars(NAMES, series, r"Covariance error (\%; mean $\pm$ 1 SD)", "amr/amr_covariance_error.pdf",
                        height=4.6, title="Both with quantum AMR; SD over the 64 histories")
 
 
@@ -330,8 +330,9 @@ def plot_data_geometries():
                                 cwd=build, capture_output=True, text=True)
         if result.returncode:
             raise RuntimeError(f"could not compile amr_data_geometries.tex:\n{result.stdout[-3000:]}")
-        style.FIGURES.mkdir(exist_ok=True)
-        (style.FIGURES / "amr_data_geometries.pdf").write_bytes(document.with_suffix(".pdf").read_bytes())
+        output = style.FIGURES / "amr" / "amr_data_geometries.pdf"
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(document.with_suffix(".pdf").read_bytes())
 
 
 def plot():

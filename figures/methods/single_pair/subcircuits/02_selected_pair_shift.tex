@@ -1,0 +1,50 @@
+% One term of U_shift (walk.add_random_pairs), for history increment i = 2 and mode l, with N = 3.
+% The pairs (1,2) and (1,3), indices I = 0 and 1 (I = I_0 + 2 I_1), contain the increment, so the
+% flag f is set for them. The parity ancilla holds c_{i,l} XOR s, and the position gets
+% -R c_{i,l} v~_l: -v~_l, then +2 v~_l when the parity is 1. Both are uncomputed. U_shift repeats this
+% for i = 2, ..., N and every mode. With quantum AMR, v~_l depends on the counter g.
+%
+% Only the drawing: \input it inside your own figure. Suggested caption and label:
+%   One term of the random-pair shift, for history increment $i=2$ and mode $\ell$ ($N=3$). The
+%   flag $f$ is set when the drawn pair contains the increment (indices 0 and 1, the pairs $(1,2)$
+%   and $(1,3)$), and the parity ancilla holds $c_{i,\ell}\oplus s$, so $-R\,c_{i,\ell}\tilde{\mathbf
+%   v}_\ell$ is added straight from the history coins. $U_{\mathrm{shift}}$ repeats this for
+%   $i=2,\dots,N$ and every mode.
+%   \label{fig:single-pair-shift}
+%
+% Needs only graphicx in the preamble: drawn with quantikz when it is loaded, and
+% otherwise included from rendered/02_selected_pair_shift.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../../style}%
+\begin{qvfit}
+\ifqvQuantikz
+\begin{quantikz}[qv diagram,row sep=.5cm,column sep=.38cm]
+\lstick{$\lvert I_0\rangle$}
+  & \gate[wires=7,style={qv pair,qv definition}]{U_{\mathrm{shift}}^{(i,\ell)}}
+  & \qw
+  & \gate[wires=7,style={qv equals}]{=}\setwiretype{n}
+  & {}
+  & \octrl{1}\setwiretype{q} & \ctrl{1} & \qw & \qw & \qw & \qw & \qw & \qw & \octrl{1} & \ctrl{1} & \qw \\
+\lstick{$\lvert I_1\rangle$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \octrl{1}\setwiretype{q} & \octrl{1} & \qw & \qw & \qw & \qw & \qw & \qw & \octrl{1} & \octrl{1} & \qw \\
+\lstick{$\lvert0\rangle_f$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \targ{}\setwiretype{q} & \targ{} & \qw & \qw & \ctrl{4} & \ctrl{3} & \qw & \qw & \targ{} & \targ{}
+  & \rstick{$\lvert0\rangle_f$}\qw \\
+\lstick{$\lvert c_{i,\ell}\rangle$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \setwiretype{q}\qw & \qw & \ctrl{2} & \qw & \qw & \qw & \qw & \ctrl{2} & \qw & \qw & \qw \\
+\lstick{$\lvert s\rangle$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \setwiretype{q}\qw & \qw & \qw & \ctrl{1} & \qw & \qw & \ctrl{1} & \qw & \qw & \qw & \qw \\
+\lstick{$\lvert0\rangle_a$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \setwiretype{q}\qw & \qw & \targ{} & \targ{} & \qw & \ctrl{1} & \targ{} & \targ{} & \qw & \qw
+  & \rstick{$\lvert0\rangle_a$}\qw \\
+\lstick{$\lvert p\rangle_P$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \setwiretype{q}\qw & \qw & \qw & \qw & \gate[style={qv pair}]{-\tilde{\mathbf v}_\ell}
+  & \gate[style={qv pair}]{+2\tilde{\mathbf v}_\ell} & \qw & \qw & \qw & \qw & \qw
+\end{quantikz}
+\else\qvRendered{02_selected_pair_shift}\fi
+\end{qvfit}%

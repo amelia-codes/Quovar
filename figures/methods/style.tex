@@ -1,0 +1,149 @@
+% Shared look of every method figure: the plot palette (plot_style.COLORS) with the bar charts'
+% 42% fills, the TikZ shapes, the register tables' rules, and three helpers. Every figure file
+% \input's this itself.
+%
+% A figure file needs only graphicx in the preamble. It is drawn natively when the packages it
+% uses are loaded, and otherwise it includes its own rendered/<name>.pdf, which
+% circuit_diagrams.py writes:
+%   \ifqvQuantikz     circuits     quantikz
+%   \ifqvTikz         flowcharts   tikz and amsmath
+%   \ifqvAlgorithmic  pseudocode   algpseudocode and amsmath
+%
+% Everything here is local, so a figure \input inside a group (such as your figure environment)
+% leaves nothing behind that a later figure depends on. The file loads once per group: on a
+% later \input in the same group, stop reading here.
+\ifcsname qvStyleLoaded\endcsname\expandafter\endinput\fi
+\let\qvStyleLoaded\relax
+%
+% Read the rest without end-of-line characters, so that the file adds no spaces when it is \input
+% in horizontal mode, such as inside \subfigure or an \hbox; restored at the end
+\edef\qvEndLineChar{\the\endlinechar}\endlinechar=-1
+%
+% Which packages the document has loaded. \qvSetTrue keeps \iftrue out of the conditionals below,
+% where TeX would count it as an unmatched \if while skipping.
+\let\ifqvQuantikz\iffalse
+\let\ifqvTikz\iffalse
+\let\ifqvAlgorithmic\iffalse
+\def\qvSetTrue#1{\expandafter\let\csname if#1\endcsname\iftrue}
+\ifcsname quantikz\endcsname\qvSetTrue{qvQuantikz}\fi
+%
+% Classical AMR, and so hybrid AMR, is drawn only when the document defines \qvClassicalAMR, for
+% example with \newcommand\qvClassicalAMR{} in the preamble; otherwise the figures show quantum AMR
+% alone. circuit_diagrams.py --classical-amr renders the fallback PDFs with it.
+\let\ifqvClassicalAMR\iffalse
+\ifcsname qvClassicalAMR\endcsname\qvSetTrue{qvClassicalAMR}\fi
+\ifcsname operatorname\endcsname
+  \ifcsname tikzpicture\endcsname\qvSetTrue{qvTikz}\fi
+  \ifcsname State\endcsname\qvSetTrue{qvAlgorithmic}\fi
+\fi
+%
+% \qvRendered{name}: the pre-rendered rendered/name.pdf next to the calling file
+\def\qvRendered#1{\includegraphics{\CurrentFilePath/rendered/#1}}
+%
+% qvfit: shrink the content to the line width if it is wider, and then to 80% of the text height
+% if it is taller, which leaves room for a caption on a full page
+\ifcsname qvFitBox\endcsname\else\newsavebox\qvFitBox\fi
+\def\qvfit{\begin{lrbox}{\qvFitBox}}
+\def\endqvfit{\end{lrbox}%
+  \ifdim\wd\qvFitBox>\linewidth
+    \sbox\qvFitBox{\resizebox{\linewidth}{!}{\usebox\qvFitBox}}\fi
+  \ifdim\dimexpr\ht\qvFitBox+\dp\qvFitBox\relax>.8\textheight
+    \sbox\qvFitBox{\resizebox*{!}{.8\textheight}{\usebox\qvFitBox}}\fi
+  \usebox\qvFitBox}
+%
+% Register tables, of three columns. \qvRegister{register}{purpose}{qubits} is one row, with the
+% purpose ragged right in its column. \qvGroup{circuit} heads the registers of one circuit, and
+% \qvTotal{label}{formula} is a total, the label tied to the formula so that a long one breaks at
+% a + sign; both span the line width and wrap, which also makes the table as wide as the line. The rules are booktabs' when the document loads it (revtex defines a \toprule
+% of its own, so look for \midrule), and otherwise \hline.
+\def\qvRegister#1#2#3{#1&\raggedright#2&#3\\}
+\def\qvGroup#1{\multicolumn{3}{@{}p{\linewidth}@{}}{\raggedright\itshape#1}\\}
+\def\qvTotal#1#2{\multicolumn{3}{@{}p{\linewidth}@{}}{\raggedright#1:~$#2$}\\}
+\ifcsname midrule\endcsname
+  \def\qvTopRule{\toprule}\def\qvMidRule{\midrule}\def\qvBottomRule{\bottomrule}
+\else
+  \def\qvTopRule{\hline}\def\qvMidRule{\hline}\def\qvBottomRule{\hline}
+\fi
+%
+% TikZ libraries, colours and shapes, when TikZ is loaded.
+\ifcsname tikzpicture\endcsname
+%
+% \qvUseTikzLibrary{name}: load one TikZ library into the current group. TikZ marks a library as
+% loaded for the whole document even when a group then discards it, so clear the mark first. The
+% library is read with ordinary line ends, and loading it leaves spaces behind, which in
+% horizontal mode (inside \subfigure or an \hbox) would widen the figure; so put down a 1sp kern
+% first and remove the spaces back to it afterwards.
+\def\qvUseTikzLibrary#1{%
+  \ifhmode\kern1sp\relax\fi
+  \expandafter\let\csname tikz@library@#1@loaded\endcsname\relax
+  \edef\qvLibraryEndLineChar{\the\endlinechar}\endlinechar=13\relax
+  \usetikzlibrary{#1}%
+  \endlinechar=\qvLibraryEndLineChar\relax
+  \ifhmode\qvDropSpaces\fi}
+\def\qvDropSpaces{%
+  \ifdim\lastskip=0pt\relax
+    \ifdim\lastkern=1sp\relax\unkern\fi
+  \else
+    \unskip\expandafter\qvDropSpaces
+  \fi}
+\qvUseTikzLibrary{arrows.meta}
+\qvUseTikzLibrary{positioning}
+\qvUseTikzLibrary{shapes.geometric}
+\qvUseTikzLibrary{fit}
+\qvUseTikzLibrary{backgrounds}
+%
+\definecolor{qvInk}{HTML}{171717}
+\definecolor{qvBurgundy}{HTML}{8E2450}
+\definecolor{qvSalmon}{HTML}{D0605E}
+\definecolor{qvRust}{HTML}{9B3604}
+\definecolor{qvSage}{HTML}{4F5D5C}
+\definecolor{qvIndigo}{HTML}{6040B0}
+%
+\tikzset{
+  qv diagram/.style={font=\fontsize{11}{13}\selectfont},
+  %
+  % One fill per stage of the walk
+  qv init/.style={draw=qvInk,fill=qvSage!42,rounded corners=0pt},
+  qv hist/.style={draw=qvInk,fill=qvSalmon!42,rounded corners=0pt},
+  qv coin/.style={draw=qvInk,fill=qvRust!42,rounded corners=0pt},
+  qv pair/.style={draw=qvInk,fill=qvBurgundy!42,rounded corners=0pt},
+  qv iso/.style={draw=qvInk,fill=qvSage!42,rounded corners=0pt},
+  qv readout/.style={draw=qvInk,fill=qvRust!42,rounded corners=0pt},
+  qv setup/.style={draw=qvInk,fill=qvSage!42,rounded corners=0pt},
+  %
+  % Classical AMR (between circuits) and quantum AMR (inside the circuit)
+  qv classical amr/.style={draw=qvInk,fill=qvBurgundy!42,rounded corners=0pt},
+  qv quantum amr/.style={draw=qvInk,fill=qvIndigo!42,rounded corners=0pt},
+  %
+  % An optional stage in a circuit, such as classical AMR: a dashed box like the flowcharts'
+  % classical region, labelled in italics (use with \gategroup)
+  qv optional/.style={draw=qvInk!55,dashed,rounded corners=2pt,inner xsep=3pt,inner ysep=4pt},
+  qv optional label/.style={font=\itshape\small,text=qvInk},
+  %
+  % The circuits a readout uses to measure its scale (variances or trace)
+  qv scale/.style={draw=qvInk,fill=qvBurgundy!42,rounded corners=0pt},
+  %
+  % Gate definitions: the operator, an equals sign, then its circuit
+  qv definition/.style={minimum width=15mm},
+  qv equals/.style={draw=none,fill=none,minimum width=3mm,inner sep=0pt},
+  %
+  % Flowchart shapes
+  qv block/.style={draw=qvInk,rectangle,align=center,
+    minimum height=7mm,text width=42mm,inner sep=3pt,
+    execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}},
+  qv decision/.style={draw=qvInk,diamond,aspect=2.2,align=center,
+    fill=qvBurgundy!42,inner sep=2pt,text width=29mm},
+  qv arrow/.style={-{Stealth[length=2mm]},draw=qvInk,line width=.6pt},
+  %
+  % Conceptual flowcharts: plain-language steps in two columns inside the quantum region, with a
+  % full-width box above for what goes in and one below for what comes out
+  qv step/.style={draw=qvInk,rectangle,align=center,text width=33mm,minimum height=15mm,inner sep=3pt,
+    font=\fontsize{10}{12}\selectfont,
+    execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}},
+  qv wide step/.style={qv step,text width=77mm,minimum height=9mm},
+  qv region/.style={draw=qvBurgundy!65,dashed,rounded corners=2pt,fill=qvBurgundy!4,
+    inner xsep=3mm,inner ysep=3mm},
+  qv region label/.style={font=\fontsize{9}{11}\selectfont\itshape,text=qvInk}
+}
+\fi
+\endlinechar=\qvEndLineChar\relax

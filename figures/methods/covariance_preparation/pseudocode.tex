@@ -1,0 +1,29 @@
+% Covariance matrix preparation (Gordon et al. 2022) with finite-shot readout and a measured trace
+% (covariance_methods.readout, circuit_costs.covariance_preparation).
+%
+% Only the drawing: \input it inside your own figure*. Suggested caption and label:
+%   Covariance from covariance-matrix preparation, read out with finite shots and a measured trace.
+%   \label{alg:covariance-preparation}
+%
+% Needs only graphicx in the preamble: drawn with algpseudocode and amsmath when it is loaded, and
+% otherwise included from rendered/pseudocode.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../style}%
+\ifqvAlgorithmic
+\begin{algorithmic}[1]
+\Require History $X_N=[\boldsymbol\xi^{(1)},\dots,\boldsymbol\xi^{(N)}]$ on the grid; $B$ shots; scale $\gamma^2=2.38^2/d$; isotropic variance $\nu$
+\Ensure Estimate $\widetilde\Sigma$ of the history covariance $\widehat\Sigma_N$, and a step $\Delta$
+\Function{PairProductMean}{$v$, $s$} \Comment{pair-product circuit, $s$ shots}
+  \State $\mathrm{lo},\mathrm{hi}\gets\min_{ij}v_{ij},\ \max_{ij}v_{ij}$
+  \State $P_1\gets(\bar v-\mathrm{lo})/(\mathrm{hi}-\mathrm{lo})$, with $\bar v$ the mean over all $N^2$ ordered pairs \Comment{ancilla reads 1}
+  \State $f\gets\mathrm{Binomial}(s,P_1)/s$ \Comment{run $s$ shots}
+  \State \Return $\mathrm{lo}+(\mathrm{hi}-\mathrm{lo})f$ \Comment{decode}
+\EndFunction
+
+\State prepare $U_X$: the centred history, weighted by $\lvert\boldsymbol\xi^{(i)}-\widehat{\boldsymbol\mu}_N\rvert^2$, so the coordinate qubit holds $\rho=\widehat\Sigma_N/\operatorname{tr}\widehat\Sigma_N$
+\State $\widetilde\rho_{kk}\gets$ frequency of outcome $k$ in $B/3$ shots in the $Z$ basis
+\State $\widetilde\rho_{12}\gets f_+-\tfrac12$, with $f_+$ the frequency of $+$ in $B/3$ shots in the $X$ basis
+\State $\tilde\tau\gets\frac{N}{N-1}$\Call{PairProductMean}{$\lvert\boldsymbol\xi^{(i)}-\boldsymbol\xi^{(j)}\rvert^2/2$, $B/3$} \Comment{trace circuit}
+\State $\widetilde\Sigma\gets\tilde\tau\,\widetilde\rho$
+\State $\Delta\sim\mathcal N\bigl(0,\ \gamma^2\,\mathrm{PSD}(\widetilde\Sigma)+\nu I_d\bigr)$ \Comment{ideal Gaussian loader}
+\end{algorithmic}
+\else\begin{qvfit}\qvRendered{pseudocode}\end{qvfit}\fi

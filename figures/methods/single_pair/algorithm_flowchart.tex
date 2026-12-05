@@ -1,0 +1,39 @@
+% The single random pair, conceptually: what each stage of the circuit does, in plain language.
+% The colours match the circuit's stages (main_circuit.tex); the grid is drawn separately
+% (quantum_amr/algorithm_flowchart.tex).
+%
+% Only the drawing: \input it inside your own figure. Suggested caption and label:
+%   The single random pair. The step is one randomly chosen pair difference with a random sign,
+%   stretched so that its covariance follows the history's on average.
+%   \label{fig:single-pair-flowchart}
+%
+% Needs only graphicx in the preamble: drawn with tikz and amsmath when it is loaded, and
+% otherwise included from rendered/algorithm_flowchart.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../style}%
+\begin{qvfit}
+\ifqvTikz
+\begin{tikzpicture}[qv diagram,qv step/.append style={minimum height=23.5mm}]
+\node[qv wide step,qv setup] (input) {The walk's last $N$ samples $\boldsymbol\xi^{(1)},\dots,\boldsymbol\xi^{(N)}$: its history};
+\node[qv step,qv coin,anchor=north west] (a) at ([yshift=-9mm]input.south west)
+  {Pick one pair of past samples at random};
+\node[qv step,qv coin,anchor=west] (b) at ([xshift=9mm]a.east)
+  {Flip a fair coin for the direction: plus or minus};
+\node[qv step,qv pair,anchor=north] (c) at ([yshift=-6mm]b.south)
+  {Step by that pair's difference, stretched by $\gamma/\sqrt2$: on average its covariance is $\gamma^2$ times the history's};
+\node[qv step,qv iso,anchor=east] (d) at ([xshift=-9mm]c.west)
+  {Add a small random nudge in every direction};
+\node[qv wide step,qv readout,anchor=north west] (output) at ([yshift=-9mm]d.south west)
+  {Measure the new position: the next proposed sample};
+
+\draw[qv arrow] (input.south -| a.north) -- (a.north);
+\foreach \x/\y in {a/b,b/c,c/d}
+  \draw[qv arrow] (\x) -- (\y);
+\draw[qv arrow] (d.south) -- (d.south |- output.north);
+
+\begin{scope}[on background layer]
+\node[qv region,fit=(a)(b)(c)(d)] (region) {};
+\end{scope}
+\node[qv region label,anchor=south east] at ([yshift=.5mm]region.north east) {On the quantum computer};
+\end{tikzpicture}
+\else\qvRendered{algorithm_flowchart}\fi
+\end{qvfit}%

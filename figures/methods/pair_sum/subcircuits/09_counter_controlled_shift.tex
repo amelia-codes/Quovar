@@ -1,0 +1,35 @@
+% Quantum AMR shifts. Every displacement the walk adds becomes v^(g), the mode on the branch's own
+% grid, which depends on the counter g = g_0 + 2 g_1. It splits into four adders, each controlled
+% on a subset of the counter's bits (walk.add_counted):
+%   delta_0 = v^(1) - v^(0),  delta_1 = v^(2) - v^(0),  delta_01 = v^(3) - v^(2) - v^(1) + v^(0).
+% Adders with a zero constant are left out.
+%
+% Only the drawing: \input it inside your own figure. Suggested caption and label:
+%   Quantum AMR shift: a displacement that depends on the counter $g=g_0+2g_1$, as four adders
+%   controlled on subsets of its bits.
+%   \label{fig:pair-sum-qamr-shift}
+%
+% Needs only graphicx in the preamble: drawn with quantikz when it is loaded, and
+% otherwise included from rendered/09_counter_controlled_shift.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../../style}%
+\begin{qvfit}
+\ifqvQuantikz
+\begin{quantikz}[qv diagram,row sep=.55cm,column sep=.5cm]
+\lstick{$\lvert p\rangle_P$}
+  & \gate[wires=3,style={qv quantum amr,qv definition}]{+\mathbf v^{(g)}}
+  & \qw
+  & \gate[wires=3,style={qv equals}]{=}\setwiretype{n}
+  & {}
+  & \gate[style={qv quantum amr}]{+\mathbf v^{(0)}}\setwiretype{q}
+  & \gate[style={qv quantum amr}]{+\delta_0}
+  & \gate[style={qv quantum amr}]{+\delta_1}
+  & \gate[style={qv quantum amr}]{+\delta_{01}} & \qw \\
+\lstick{$\lvert g_0\rangle$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \setwiretype{q} & \ctrl{-1} & \qw & \ctrl{-1} & \qw \\
+\lstick{$\lvert g_1\rangle$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \setwiretype{q} & \qw & \ctrl{-2} & \ctrl{-1} & \qw
+\end{quantikz}
+\else\qvRendered{09_counter_controlled_shift}\fi
+\end{qvfit}%

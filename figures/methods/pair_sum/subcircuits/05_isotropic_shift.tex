@@ -1,0 +1,32 @@
+% One coordinate k. Repeat for every coordinate with fresh coins.
+% theta_nu = 2 arcsin(sqrt(nu)), where nu=ISO_VAR=0.1 in the toy.
+% U_iso is the product of U_iso^(k) over the coordinates.
+%
+% Only the drawing: \input it inside your own figure. Suggested caption and label:
+%   Isotropic shift in coordinate $k$: a $\pm1$ step with probability $\nu$.
+%   \label{fig:pair-sum-isotropic}
+%
+% Needs only graphicx in the preamble: drawn with quantikz when it is loaded, and
+% otherwise included from rendered/05_isotropic_shift.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../../style}%
+\begin{qvfit}
+\ifqvQuantikz
+\begin{quantikz}[qv diagram,row sep=.6cm,column sep=.6cm]
+\lstick{$\lvert p_k\rangle$}
+  & \gate[wires=3,style={qv iso,qv definition}]{U_{\mathrm{iso}}^{(k)}}
+  & \qw
+  & \gate[wires=3,style={qv equals}]{=}\setwiretype{n}
+  & {}
+  & \setwiretype{q}
+  & \gate[style={qv iso}]{+1} & \gate[style={qv iso}]{-2} & \qw \\
+\lstick{$\lvert0\rangle_{u_k}$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \gate[style={qv iso}]{R_y(\theta_\nu)}\setwiretype{q}
+  & \ctrl{-1} & \ctrl{-1} & \qw \\
+\lstick{$\lvert0\rangle_{s_k}$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \gate[style={qv iso}]{H}\setwiretype{q}
+  & \qw & \ctrl{-2} & \qw
+\end{quantikz}
+\else\qvRendered{05_isotropic_shift}\fi
+\end{qvfit}%

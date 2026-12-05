@@ -422,7 +422,7 @@ def plot_all_grids(errors):
     style.legend_below(ax, handles=[Line2D([0], [0], color=style.INK, marker="o", markerfacecolor="white",
                                            markersize=4, label=r"Mean $\pm$ 1 SD")])
 
-    style.save(fig, "covariance_methods_amr.pdf")
+    style.save(fig, "amr/covariance_methods_amr.pdf")
 
 
 # Readout error against budget, and the coin sum and the single pair, all on quantum AMR grids;

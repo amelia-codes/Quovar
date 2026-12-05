@@ -1,0 +1,30 @@
+% The registers of covariance matrix preparation's circuits (circuit_costs.covariance_preparation
+% and pair_product_circuit): what each holds and its width in qubits, in the paper's notation. The
+% circuits run one after another, so the method needs only the widest; none depends on the grid.
+% Our runs (d = 2, N = 3) use 5 qubits (circuit_costs.py).
+%
+% Only the table: \input it inside your own table. Suggested caption and label:
+%   Qubit registers of covariance matrix preparation's circuits. The circuits run one after
+%   another, so the method needs as many qubits as its widest: 5 for $d=2$ and $N=3$.
+%   \label{tbl:covariance-preparation-registers}
+%
+% Needs nothing in the preamble; its rules are booktabs' when booktabs is loaded.
+\input{\CurrentFilePath/../style}%
+\begin{tabular}{@{}lp{0.5\linewidth}l@{}}
+\qvTopRule
+Register & Purpose & Qubits \\
+\qvMidRule
+\qvGroup{Preparation circuit $U_X$, once in each measurement basis}
+\qvRegister{coordinate}{Parameter index, measured: holds $\rho=\widehat\Sigma_N/\mathrm{tr}\,\widehat\Sigma_N$ once the history is traced out}{$\lceil\log_2d\rceil$}
+\qvRegister{history}{Sample index $i$, never measured}{$\lceil\log_2N\rceil$}
+\qvTotal{Circuit}{\lceil\log_2d\rceil+\lceil\log_2N\rceil}
+\qvMidRule
+\qvGroup{Trace circuit $U_{\mathrm{tr}}$, once}
+\qvRegister{$i$}{First sample of a pair, uniform over the $N$}{$\lceil\log_2N\rceil$}
+\qvRegister{$j$}{Second sample, likewise}{$\lceil\log_2N\rceil$}
+\qvRegister{$a$}{Value ancilla, measured: reads 1 at a rate set by the mean squared distance between samples $i$ and $j$}{$1$}
+\qvTotal{Circuit}{2\lceil\log_2N\rceil+1}
+\qvMidRule
+\qvTotal{Widest circuit}{\max(\lceil\log_2d\rceil+\lceil\log_2N\rceil,\,2\lceil\log_2N\rceil+1)}
+\qvBottomRule
+\end{tabular}%

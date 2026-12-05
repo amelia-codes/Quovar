@@ -1,0 +1,22 @@
+% Hadamard test (circuit_costs.hadamard_test): load x/|x| when the ancilla is 0 and y/|y| when it
+% is 1, then interfere the branches; 3 qubits for N = 3. The variances come from two variance
+% circuits (swap_test/subcircuits/02_variance_circuit).
+%
+% Only the drawing: \input it inside your own figure*. Suggested caption and label:
+%   Hadamard-test circuit: the ancilla reads 0 with probability $(1+\hat x\cdot\hat y)/2$, which
+%   gives the correlation of the two coordinates. Two variance circuits supply the scale.
+%   \label{fig:hadamard-test-circuit}
+%
+% Needs only graphicx in the preamble: drawn with quantikz when it is loaded, and
+% otherwise included from rendered/main_circuit.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../style}%
+\begin{qvfit}
+\ifqvQuantikz
+\begin{quantikz}[qv diagram,row sep={0.7cm,between origins},column sep=0.5cm]
+\lstick{$\lvert0\rangle^{\otimes\lceil\log_2N\rceil}_{\mathrm{data}}$}
+  & \qw & \gate[style={qv hist}]{U_{\hat x}} & \gate[style={qv hist}]{U_{\hat y}} & \qw & \qw \\
+\lstick{$\lvert0\rangle_{a}$}
+  & \gate[style={qv coin}]{H} & \octrl{-1} & \ctrl{-1} & \gate[style={qv coin}]{H} & \meter{}
+\end{quantikz}
+\else\qvRendered{main_circuit}\fi
+\end{qvfit}%

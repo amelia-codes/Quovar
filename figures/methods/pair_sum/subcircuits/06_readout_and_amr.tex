@@ -1,0 +1,56 @@
+% The final readout, at the end of a coherent circuit execution: the position p, the history coins h,
+% which determine the preparatory history, and the quantum AMR counter g, which gives the branch's
+% grid. With \qvClassicalAMR defined, optional classical AMR (dashed) then chooses the next
+% circuit's window W_{r+1} = (x-bar_{r+1}, V_{r+1}, delta_{r+1}) from the measured histories.
+%
+% Only the drawing: \input it inside your own figure. Suggested caption and label:
+%   Final readout: the position $p$, the history coins $h$, and the quantum AMR counter $g$, which
+%   gives each shot's grid.
+%   \label{fig:pair-sum-readout-amr}
+%
+% Needs only graphicx in the preamble: drawn with quantikz when it is loaded, and
+% otherwise included from rendered/06_readout_and_amr.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../../style}%
+\begin{qvfit}
+\ifqvQuantikz
+\ifqvClassicalAMR
+\begin{quantikz}[qv diagram,row sep=.8cm,column sep=.7cm]
+\lstick{$\lvert p\rangle_P$}
+  & \gate[wires=3,style={qv readout,qv definition}]{\mathcal M_{\mathrm{readout}}}
+  & \setwiretype{c}
+  & \gate[wires=3,style={qv equals}]{=}\setwiretype{n}
+  & {}
+  & \meter{}\setwiretype{q}
+  & \setwiretype{c} & \rstick{$p$} \\
+\lstick{$\lvert h\rangle_H$}
+  & \qw & \setwiretype{c} & \setwiretype{n} & {}
+  & \meter{}\setwiretype{q}
+  & \gate[style={qv classical amr}]{\textit{Classical AMR (optional)}}\setwiretype{c}
+    \gategroup[wires=1,steps=1,style={qv optional},background]{}
+  & \rstick{$W_{r+1}$} \\
+\lstick{$\lvert g\rangle$}
+  & \qw & \setwiretype{c} & \setwiretype{n} & {}
+  & \meter{}\setwiretype{q}
+  & \setwiretype{c} & \rstick{$g$}
+\end{quantikz}
+\else
+\begin{quantikz}[qv diagram,row sep=.8cm,column sep=.7cm]
+\lstick{$\lvert p\rangle_P$}
+  & \gate[wires=3,style={qv readout,qv definition}]{\mathcal M_{\mathrm{readout}}}
+  & \setwiretype{c}
+  & \gate[wires=3,style={qv equals}]{=}\setwiretype{n}
+  & {}
+  & \meter{}\setwiretype{q}
+  & \setwiretype{c} & \rstick{$p$} \\
+\lstick{$\lvert h\rangle_H$}
+  & \qw & \setwiretype{c} & \setwiretype{n} & {}
+  & \meter{}\setwiretype{q}
+  & \setwiretype{c} & \rstick{$h$} \\
+\lstick{$\lvert g\rangle$}
+  & \qw & \setwiretype{c} & \setwiretype{n} & {}
+  & \meter{}\setwiretype{q}
+  & \setwiretype{c} & \rstick{$g$}
+\end{quantikz}
+\fi
+\else\qvRendered{06_readout_and_amr}\fi
+\end{qvfit}%

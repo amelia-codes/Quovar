@@ -1,0 +1,30 @@
+% Classical AMR's window update between batches of circuit runs: rebuild the window from the new
+% histories when its spacing would change by more than the threshold, then widen it until the walk
+% fits.
+%
+% Only the drawing: \input it inside your own figure*. Suggested caption and label:
+%   AMR window refinement. A window is proposed after each batch of circuit executions and adopted
+%   only when its spacing differs from the current window's by more than the threshold $\tau$.
+%   \label{alg:amr-threshold}
+%
+% Needs only graphicx in the preamble: drawn with algpseudocode and amsmath when it is loaded, and
+% otherwise included from rendered/pseudocode.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../style}%
+\ifqvAlgorithmic
+\begin{algorithmic}[1]
+  \Require Current window $(\mathbf{c}, A, \mathbf{s})$ with center $\mathbf{c}$, principal axes
+    $A$, and spacing $\mathbf{s}$; new histories $H$; threshold $\tau$
+  \Ensure Updated window $(\mathbf{c}, A, \mathbf{s})$
+  \State Propose $(\mathbf{c}', A', \mathbf{s}')$ from $H$ using the mean, principal axes, and
+    spacing $s'_j \propto \sigma'_j$
+  \State $r_j \gets s'_j / s_j$ for each axis $j$
+  \If{$\exists j:\ |r_j - 1| > \tau$}
+    \Comment{Spacing changed by more than $\tau$}
+    \State $(\mathbf{c}, A, \mathbf{s}) \gets (\mathbf{c}', A', \mathbf{s}')$
+      \Comment{Rebuild window}
+  \EndIf
+  \While{$\text{fits} = \text{false}$}
+    \State $\mathbf{s} \gets 2\mathbf{s}$
+  \EndWhile
+\end{algorithmic}
+\else\begin{qvfit}\qvRendered{pseudocode}\end{qvfit}\fi

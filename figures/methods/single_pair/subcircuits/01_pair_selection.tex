@@ -1,0 +1,26 @@
+% U_3: a uniform superposition over the three pair indices 0, 1, 2 on two qubits, I = I_0 + 2 I_1.
+% theta_3 = 2 arcsin(1/sqrt 3) makes I_1 = 1 (pair 2) with probability 1/3; otherwise I_0 is uniform.
+%
+% Only the drawing: \input it inside your own figure. Suggested caption and label:
+%   Pair selection $U_3$: index 2 with probability $1/3$ from $\theta_3=2\arcsin(1/\sqrt3)$,
+%   otherwise index 0 or 1 from a Hadamard controlled on $I_1=0$.
+%   \label{fig:single-pair-selection}
+%
+% Needs only graphicx in the preamble: drawn with quantikz when it is loaded, and
+% otherwise included from rendered/01_pair_selection.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../../style}%
+\begin{qvfit}
+\ifqvQuantikz
+\begin{quantikz}[qv diagram,row sep=.6cm,column sep=.6cm]
+\lstick{$\lvert0\rangle_{I_0}$}
+  & \gate[wires=2,style={qv coin,qv definition}]{U_3}
+  & \qw
+  & \gate[wires=2,style={qv equals}]{=}\setwiretype{n}
+  & {}
+  & \setwiretype{q}\qw & \gate[style={qv coin}]{H} & \qw \\
+\lstick{$\lvert0\rangle_{I_1}$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \gate[style={qv coin}]{R_y(\theta_3)}\setwiretype{q} & \octrl{-1} & \qw
+\end{quantikz}
+\else\qvRendered{01_pair_selection}\fi
+\end{qvfit}%

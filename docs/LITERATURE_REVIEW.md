@@ -1,6 +1,6 @@
 # Covariance-shaped quantum proposals: literature and matched tests
 
-The covariance-scaled coin sum ("coin sum" below) was called QCLT in earlier versions.
+The pair sum ("coin sum" below) was called QCLT in earlier versions.
 
 ## Citation audit (21 November 2026)
 

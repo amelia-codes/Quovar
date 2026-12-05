@@ -1,0 +1,36 @@
+% Quantum AMR, one preparatory step i, whose two coins are c_{i,1} and c_{i,2}.
+% The parity ancilla records whether the coins disagree, the 2-qubit counter g adds it, and
+% the ancilla is uncomputed. U_count is the product of U_count^(i) over i = 1..N; g then
+% fixes each coordinate's grid refinement for the branch (walk.make_walk).
+%
+% Only the drawing: \input it inside your own figure. Suggested caption and label:
+%   Quantum AMR counter for step $i$: the 2-qubit register $g$ counts the history steps whose two
+%   coins disagree.
+%   \label{fig:pair-sum-qamr-counter}
+%
+% Needs only graphicx in the preamble: drawn with quantikz when it is loaded, and
+% otherwise included from rendered/08_quantum_amr_counter.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../../style}%
+\begin{qvfit}
+\ifqvQuantikz
+\begin{quantikz}[qv diagram,row sep=.55cm,column sep=.5cm]
+\lstick{$\lvert c_{i,1}\rangle$}
+  & \gate[wires=4,style={qv quantum amr,qv definition}]{U_{\mathrm{count}}^{(i)}}
+  & \qw
+  & \gate[wires=4,style={qv equals}]{=}\setwiretype{n}
+  & {}
+  & \ctrl{2}\setwiretype{q} & \qw & \qw & \qw & \ctrl{2} & \qw \\
+\lstick{$\lvert c_{i,2}\rangle$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \setwiretype{q} & \ctrl{1} & \qw & \ctrl{1} & \qw & \qw \\
+\lstick{$\lvert0\rangle_a$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \targ{}\setwiretype{q} & \targ{} & \ctrl{1} & \targ{} & \targ{}
+  & \rstick{$\lvert0\rangle_a$}\qw \\
+\lstick{$\lvert g\rangle$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \setwiretype{q} & \qw & \gate[style={qv quantum amr}]{+1} & \qw & \qw
+  & \rstick{$\lvert g+(c_{i,1}\oplus c_{i,2})\rangle$}\qw
+\end{quantikz}
+\else\qvRendered{08_quantum_amr_counter}\fi
+\end{qvfit}%

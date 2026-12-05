@@ -1,0 +1,27 @@
+% Canonical amplitude estimation (Brassard et al. 2002) of each pair-product mean
+% (covariance_methods.amplitude_estimates, circuit_costs.amplitude_estimation).
+%
+% Only the drawing: \input it inside your own figure*. Suggested caption and label:
+%   Covariance from amplitude estimation of the pair-product means.
+%   \label{alg:amplitude-estimation}
+%
+% Needs only graphicx in the preamble: drawn with algpseudocode and amsmath when it is loaded, and
+% otherwise included from rendered/pseudocode.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../style}%
+\ifqvAlgorithmic
+\begin{algorithmic}[1]
+\Require History $X_N=[\boldsymbol\xi^{(1)},\dots,\boldsymbol\xi^{(N)}]$ on the grid; $B$ oracle calls; scale $\gamma^2=2.38^2/d$; isotropic variance $\nu$
+\Ensure Estimate $\widetilde\Sigma$ of the history covariance $\widehat\Sigma_N$, and a step $\Delta$
+\Function{AmplitudeEstimate}{$v$, $c$} \Comment{$c$ calls to $A$ or $A^\dagger$}
+  \State $A\gets$ the pair-product circuit for $v$; \ $Q\gets A S_0 A^\dagger S_\chi$ \Comment{Grover operator}
+  \State $M\gets$ the largest power of two with $2(M-1)+1\le c$
+  \State $y\gets$ phase estimation of $Q$ with $\log_2M$ phase qubits \Comment{one run}
+  \State \Return $\mathrm{lo}+(\mathrm{hi}-\mathrm{lo})\sin^2(\pi y/M)$
+\EndFunction
+\For{$(k,l)\in\{(1,1),(1,2),(2,2)\}$}
+  \State $v_{ij}\gets(\boldsymbol\xi^{(i)}-\boldsymbol\xi^{(j)})_k(\boldsymbol\xi^{(i)}-\boldsymbol\xi^{(j)})_l/2$
+  \State $\widetilde\Sigma_{kl}\gets\frac{N}{N-1}$\Call{AmplitudeEstimate}{$v$, $B/3$}
+\EndFor
+\State $\Delta\sim\mathcal N\bigl(0,\ \gamma^2\,\mathrm{PSD}(\widetilde\Sigma)+\nu I_d\bigr)$ \Comment{ideal Gaussian loader}
+\end{algorithmic}
+\else\begin{qvfit}\qvRendered{pseudocode}\end{qvfit}\fi

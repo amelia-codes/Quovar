@@ -1,0 +1,46 @@
+% One (i,l) term of pair (a,b), with a<i<=b.
+% The parity ancilla is computed, used, and uncomputed.
+% Repeat this diagram over i, l and all pairs, retaining the same pair coins
+% within each pair. Arithmetic is modulo 2^n on each position coordinate.
+% U_pair is the ordered composition of these elementary pair terms. With quantum AMR, v_l
+% depends on the branch's counter g (subcircuit 09).
+%
+% Only the drawing: \input it inside your own figure. Suggested caption and label:
+%   One term of a history-pair shift. The parity ancilla holds $c_{i,\ell}\oplus s_{ab}$, so the pair
+%   difference is added straight from the history coins and the history is never stored.
+%   \label{fig:pair-sum-pair-shift}
+%
+% Needs only graphicx in the preamble: drawn with quantikz when it is loaded, and
+% otherwise included from rendered/04_history_pair_shift.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../../style}%
+\begin{qvfit}
+\ifqvQuantikz
+\begin{quantikz}[qv diagram,row sep=.55cm,column sep=.45cm]
+\lstick{$\lvert p\rangle_P$}
+  & \gate[wires=5,style={qv pair,qv definition}]{U_{\mathrm{pair}}^{(a,b;i,\ell)}}
+  & \qw
+  & \gate[wires=5,style={qv equals}]{=}\setwiretype{n}
+  & {}
+  & \setwiretype{q}
+  & \qw & \gate[style={qv pair}]{-\mathbf v_\ell}
+  & \gate[style={qv pair}]{+2\mathbf v_\ell} & \qw & \qw & \qw \\
+\lstick{$\lvert c_{i,\ell}\rangle$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \ctrl{3}\setwiretype{q}
+  & \qw & \qw & \qw & \qw & \ctrl{3} & \qw \\
+\lstick{$\lvert u_{ab}\rangle$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \setwiretype{q}
+  & \qw & \ctrl{-2} & \ctrl{-2} & \qw & \qw & \qw \\
+\lstick{$\lvert s_{ab}\rangle$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \setwiretype{q}
+  & \ctrl{1} & \qw & \qw & \ctrl{1} & \qw & \qw \\
+\lstick{$\lvert0\rangle_a$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \targ{}\setwiretype{q}
+  & \targ{} & \qw & \ctrl{-4} & \targ{} & \targ{}
+  & \rstick{$\lvert0\rangle_a$}\qw
+\end{quantikz}
+\else\qvRendered{04_history_pair_shift}\fi
+\end{qvfit}%

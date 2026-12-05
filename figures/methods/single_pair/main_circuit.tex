@@ -1,0 +1,106 @@
+% One single-random-pair step (walk.make_walk with walk.SINGLE_RANDOM_PAIR) with quantum AMR on
+% registers P (position), H (history coins), g (quantum AMR counter), I (pair index), s (sign),
+% f (flag), C_iso (isotropic coins) and a (parity). As in the coin sum, the history coins are
+% flipped first so that U_count can count them before the counter-dependent displacements.
+% 35 qubits for d = 2, n = 8, N = 3. With \qvClassicalAMR defined, optional classical AMR (dashed)
+% follows on the measured history.
+%
+% The dashed box marks optional coherent refinement. On the fixed grid, omit the counter
+% register and U_count, and use the base-grid displacements in U_hist and the pair shift.
+%
+% Only the drawing: \input it inside your own figure*. Suggested caption and label:
+%   Single-random-pair circuit for one step, with quantum AMR. $U_{\mathrm{init}}$,
+%   $U_{\mathrm{count}}$, $U_{\mathrm{hist}}$ and $U_{\mathrm{iso}}$ are the coin sum's; $U_3$
+%   chooses one of the three pairs and $H$ its sign, and $U_{\mathrm{shift}}$ adds the chosen
+%   difference straight from the history coins. The registers hold the position $P$ ($d(n+1)$
+%   qubits, one bit more than on a fixed grid, so that the step never leaves it), the history coins $H$ ($Nd$), the quantum AMR counter $g$ (2), the pair index $I$ (2),
+%   the sign $s$, a flag $f$, the isotropic coins $C_{\mathrm{iso}}$ ($2d$) and a parity ancilla:
+%   35 qubits for $d=2$, $n=8$, $N=3$.
+%   \label{fig:single-pair-circuit}
+%
+% Needs only graphicx in the preamble: drawn with quantikz when it is loaded, and
+% otherwise included from rendered/main_circuit.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../style}%
+\begin{qvfit}
+\ifqvQuantikz
+\ifqvClassicalAMR
+\begin{quantikz}[qv diagram,row sep={0.72cm,between origins},column sep=0.40cm]
+\lstick{$\lvert0\rangle^{\otimes n_P}$}
+  & \gate[wires=8,style={qv init,minimum width=1.15cm}]{U_{\mathrm{init}}}
+  & \qw & \qw
+    \gategroup[wires=3,steps=1,style={qv optional},background,
+      label style={qv optional label}]{Quantum AMR (optional)}
+  & \gate[wires=8,style={qv hist,minimum width=1.15cm}]{U_{\mathrm{hist}}}
+  & \qw
+  & \gate[wires=8,style={qv pair,minimum width=1.15cm}]{U_{\mathrm{shift}}}
+  & \gate[wires=8,style={qv iso,minimum width=1.15cm}]{U_{\mathrm{iso}}}
+  & \meter{} & \setwiretype{c} & \rstick{$p$} \\
+\lstick{$\lvert0\rangle^{\otimes n_H}$}
+  & \qw
+  & \gate[style={qv hist}]{H^{\otimes n_H}}
+  & \gate[wires=2,style={qv quantum amr}]{U_{\mathrm{count}}}
+  & \qw & \qw & \qw & \qw
+  & \meter{}
+  & \gate[style={qv classical amr}]{\textit{Classical AMR (optional)}}\setwiretype{c}
+    \gategroup[wires=1,steps=1,style={qv optional},background]{}
+  & \rstick{$W_{r+1}$} \\
+\lstick{$\lvert0\rangle^{\otimes2}_g$}
+  & \qw & \qw & \qw & \qw & \qw & \qw & \qw & \meter{} & \setwiretype{c}
+  & \rstick{$g$} \\
+\lstick{$\lvert0\rangle^{\otimes2}_{I}$}
+  & \qw & \qw & \qw & \qw & \gate[style={qv coin}]{U_3} & \qw & \qw & \qw & \qw
+  & \rstick{$I$}\qw \\
+\lstick{$\lvert0\rangle_{s}$}
+  & \qw & \qw & \qw & \qw & \gate[style={qv coin}]{H} & \qw & \qw & \qw & \qw
+  & \rstick{$s$}\qw \\
+\lstick{$\lvert0\rangle_{f}$}
+  & \qw & \qw & \qw & \qw & \qw & \qw & \qw & \qw & \qw
+  & \rstick{$\lvert0\rangle_f$}\qw \\
+\lstick{$\lvert0\rangle^{\otimes n_I}$}
+  & \qw & \qw & \qw & \qw & \qw & \qw & \qw & \qw & \qw
+  & \rstick{$C_{\mathrm{iso}}$}\qw \\
+\lstick{$\lvert0\rangle_a$}
+  & \qw & \qw & \qw & \qw & \qw & \qw & \qw & \qw & \qw
+  & \rstick{$\lvert0\rangle_a$}\qw
+\end{quantikz}
+\else
+\begin{quantikz}[qv diagram,row sep={0.72cm,between origins},column sep=0.40cm]
+\lstick{$\lvert0\rangle^{\otimes n_P}$}
+  & \gate[wires=8,style={qv init,minimum width=1.15cm}]{U_{\mathrm{init}}}
+  & \qw & \qw
+    \gategroup[wires=3,steps=1,style={qv optional},background,
+      label style={qv optional label}]{Quantum AMR (optional)}
+  & \gate[wires=8,style={qv hist,minimum width=1.15cm}]{U_{\mathrm{hist}}}
+  & \qw
+  & \gate[wires=8,style={qv pair,minimum width=1.15cm}]{U_{\mathrm{shift}}}
+  & \gate[wires=8,style={qv iso,minimum width=1.15cm}]{U_{\mathrm{iso}}}
+  & \meter{} & \setwiretype{c} & \rstick{$p$} \\
+\lstick{$\lvert0\rangle^{\otimes n_H}$}
+  & \qw
+  & \gate[style={qv hist}]{H^{\otimes n_H}}
+  & \gate[wires=2,style={qv quantum amr}]{U_{\mathrm{count}}}
+  & \qw & \qw & \qw & \qw
+  & \meter{} & \setwiretype{c}
+  & \rstick{$h$} \\
+\lstick{$\lvert0\rangle^{\otimes2}_g$}
+  & \qw & \qw & \qw & \qw & \qw & \qw & \qw & \meter{} & \setwiretype{c}
+  & \rstick{$g$} \\
+\lstick{$\lvert0\rangle^{\otimes2}_{I}$}
+  & \qw & \qw & \qw & \qw & \gate[style={qv coin}]{U_3} & \qw & \qw & \qw & \qw
+  & \rstick{$I$}\qw \\
+\lstick{$\lvert0\rangle_{s}$}
+  & \qw & \qw & \qw & \qw & \gate[style={qv coin}]{H} & \qw & \qw & \qw & \qw
+  & \rstick{$s$}\qw \\
+\lstick{$\lvert0\rangle_{f}$}
+  & \qw & \qw & \qw & \qw & \qw & \qw & \qw & \qw & \qw
+  & \rstick{$\lvert0\rangle_f$}\qw \\
+\lstick{$\lvert0\rangle^{\otimes n_I}$}
+  & \qw & \qw & \qw & \qw & \qw & \qw & \qw & \qw & \qw
+  & \rstick{$C_{\mathrm{iso}}$}\qw \\
+\lstick{$\lvert0\rangle_a$}
+  & \qw & \qw & \qw & \qw & \qw & \qw & \qw & \qw & \qw
+  & \rstick{$\lvert0\rangle_a$}\qw
+\end{quantikz}
+\fi
+\else\qvRendered{main_circuit}\fi
+\end{qvfit}%

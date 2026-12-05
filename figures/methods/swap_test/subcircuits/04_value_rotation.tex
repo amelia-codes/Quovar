@@ -1,0 +1,37 @@
+% One term of U_v, here for the pair (i, j) = (1, 2): the ancilla is rotated by
+% theta_ij = 2 arcsin sqrt((v_ij - lo) / (hi - lo)) when the index registers hold (i, j).
+% U_v repeats this for all N^2 ordered pairs; terms with v_ij = lo are left out.
+%
+% Only the drawing: \input it inside your own figure. Suggested caption and label:
+%   One term of $U_v$, for the pair $(i,j)=(1,2)$: the ancilla turns by
+%   $\theta_{ij}=2\arcsin\sqrt{(v_{ij}-\mathrm{lo})/(\mathrm{hi}-\mathrm{lo})}$ when the index
+%   registers hold $(i,j)$.
+%   \label{fig:pair-product-rotation}
+%
+% Needs only graphicx in the preamble: drawn with quantikz when it is loaded, and
+% otherwise included from rendered/04_value_rotation.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../../style}%
+\begin{qvfit}
+\ifqvQuantikz
+\begin{quantikz}[qv diagram,row sep=.5cm,column sep=.55cm]
+\lstick{$\lvert i_0\rangle$}
+  & \gate[wires=5,style={qv pair,qv definition}]{U_v^{(1,2)}}
+  & \qw
+  & \gate[wires=5,style={qv equals}]{=}\setwiretype{n}
+  & {}
+  & \ctrl{1}\setwiretype{q} & \qw \\
+\lstick{$\lvert i_1\rangle$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \octrl{1}\setwiretype{q} & \qw \\
+\lstick{$\lvert j_0\rangle$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \octrl{1}\setwiretype{q} & \qw \\
+\lstick{$\lvert j_1\rangle$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \ctrl{1}\setwiretype{q} & \qw \\
+\lstick{$\lvert0\rangle_a$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \gate[style={qv pair}]{R_y(\theta_{12})}\setwiretype{q} & \qw
+\end{quantikz}
+\else\qvRendered{04_value_rotation}\fi
+\end{qvfit}%

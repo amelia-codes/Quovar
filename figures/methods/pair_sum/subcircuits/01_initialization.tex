@@ -1,0 +1,24 @@
+% One position coordinate k; repeat for k=1,...,d.
+% p_k = sum_beta b_{k,beta} 2^beta is the known initial grid coordinate.
+% U_init is the tensor product of U_init^(k) over all coordinates.
+%
+% Only the drawing: \input it inside your own figure. Suggested caption and label:
+%   Initialization: X gates set each position coordinate to the starting grid point.
+%   \label{fig:pair-sum-init}
+%
+% Needs only graphicx in the preamble: drawn with quantikz when it is loaded, and
+% otherwise included from rendered/01_initialization.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../../style}%
+\begin{qvfit}
+\ifqvQuantikz
+\begin{quantikz}[qv diagram,row sep=.45cm,column sep=.6cm]
+\lstick{$\lvert0\rangle^{\otimes n}$}
+  & \gate[style={qv init,qv definition}]{U_{\mathrm{init}}^{(k)}}
+  & \qw
+  & \gate[style={qv equals}]{=}\setwiretype{n}
+  & {}
+  & \gate[style={qv init}]{\displaystyle\bigotimes_{\beta=0}^{n-1}X^{b_{k,\beta}}}\setwiretype{q}
+  & \rstick{$\lvert p_k\rangle$}\qw
+\end{quantikz}
+\else\qvRendered{01_initialization}\fi
+\end{qvfit}%

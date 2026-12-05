@@ -1,0 +1,29 @@
+% q = gamma^2/[N(N-1)], theta_q = 2 arcsin(sqrt(q)).
+% Use fresh (u_ab,s_ab) for every pair and every adaptive step.
+% U_coin is the tensor product of U_coin^(a,b) over all pairs.
+%
+% Only the drawing: \input it inside your own figure. Suggested caption and label:
+%   Coins for history pair $(a,b)$: the move bit $u_{ab}$ is 1 with probability $q=\gamma^2/[N(N-1)]$
+%   and the sign bit $s_{ab}$ is uniform, so the pair sign $R_{ab}=u_{ab}(1-2s_{ab})$ is $\pm1$ with
+%   probability $q/2$ each and 0 otherwise.
+%   \label{fig:pair-sum-pair-coins}
+%
+% Needs only graphicx in the preamble: drawn with quantikz when it is loaded, and
+% otherwise included from rendered/03_pair_coins.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../../style}%
+\begin{qvfit}
+\ifqvQuantikz
+\begin{quantikz}[qv diagram,row sep=.6cm,column sep=.65cm]
+\lstick{$\lvert0\rangle_{u_{ab}}$}
+  & \gate[wires=2,style={qv coin,qv definition}]{U_{\mathrm{coin}}^{(a,b)}}
+  & \qw
+  & \gate[wires=2,style={qv equals}]{=}\setwiretype{n}
+  & {}
+  & \gate[style={qv coin}]{R_y(\theta_q)}\setwiretype{q}
+  & \qw \\
+\lstick{$\lvert0\rangle_{s_{ab}}$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \gate[style={qv coin}]{H}\setwiretype{q} & \qw
+\end{quantikz}
+\else\qvRendered{03_pair_coins}\fi
+\end{qvfit}%

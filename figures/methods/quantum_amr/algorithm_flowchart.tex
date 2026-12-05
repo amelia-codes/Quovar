@@ -1,0 +1,49 @@
+% Quantum AMR, conceptually: how each branch of the walk chooses its own grid inside the circuit
+% (walk.quantum_amr_modes). Both proposed methods use it; their circuits draw it as U_count and the
+% counter g (pair_sum/subcircuits/08, 09). With \qvClassicalAMR defined, optional classical AMR
+% (dashed) adjusts the base grid between runs, which makes hybrid AMR.
+%
+% Only the drawing: \input it inside your own figure. Suggested caption and label:
+%   Quantum AMR. Each branch of the walk works out from its own coins how far it travels, and
+%   takes its steps on the finest grid that still holds it.
+%   \label{fig:quantum-amr-flowchart}
+%
+% Needs only graphicx in the preamble: drawn with tikz and amsmath when it is loaded, and
+% otherwise included from rendered/algorithm_flowchart.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../style}%
+\begin{qvfit}
+\ifqvTikz
+\begin{tikzpicture}[qv diagram,qv step/.append style={minimum height=19.5mm}]
+\node[qv wide step,qv setup] (input) {Each position is stored on a grid with a fixed number of cells};
+\node[qv step,qv quantum amr,anchor=north west] (a) at ([yshift=-9mm]input.south west)
+  {From this branch's own history coins, work out how far its walk spreads};
+\node[qv step,qv quantum amr,anchor=west] (b) at ([xshift=9mm]a.east)
+  {Choose the finest grid on which that walk and its next step still fit};
+\node[qv step,qv hist,anchor=north] (c) at ([yshift=-6mm]b.south)
+  {Take every step on that grid: all branches at once, each on its own grid};
+\node[qv step,qv readout,anchor=east] (d) at ([xshift=-9mm]c.west)
+  {Measure the position together with the grid that was chosen};
+\node[qv wide step,qv setup,anchor=north west] (output) at ([yshift=-9mm]d.south west)
+  {Convert each sample back to real units with its grid's spacing};
+
+\draw[qv arrow] (input.south -| a.north) -- (a.north);
+\foreach \x/\y in {a/b,b/c,c/d}
+  \draw[qv arrow] (\x) -- (\y);
+\draw[qv arrow] (d.south) -- (d.south |- output.north);
+
+% Optional classical AMR between runs
+\ifqvClassicalAMR
+\node[qv wide step,qv classical amr,dashed,font=\fontsize{10}{12}\selectfont\itshape,anchor=north] (classical)
+  at ([yshift=-6mm]output.south)
+  {Optional classical AMR: between runs, recentre and stretch the base grid around the measured samples};
+\draw[qv arrow] (output) -- (classical);
+\draw[qv arrow,dashed] (classical.east) -- ++(7mm,0) |- (input.east);
+\fi
+
+\begin{scope}[on background layer]
+\node[qv region,fit=(a)(b)(c)(d)] (region) {};
+\end{scope}
+\node[qv region label,anchor=south east] at ([yshift=.5mm]region.north east) {On the quantum computer};
+\end{tikzpicture}
+\else\qvRendered{algorithm_flowchart}\fi
+\end{qvfit}%

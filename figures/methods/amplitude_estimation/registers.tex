@@ -1,0 +1,24 @@
+% The registers of amplitude estimation (circuit_costs.amplitude_estimation): the pair-product
+% circuit A's registers and the phase register, with what each holds and its width in qubits, in
+% the paper's notation. It runs once for each entry k <= l, and its width does not depend on the
+% grid. Our runs (d = 2, N = 3, n_phi = 6) use 11 qubits (circuit_costs.py).
+%
+% Only the table: \input it inside your own table. Suggested caption and label:
+%   Qubit registers of amplitude estimation, which runs once for each entry of the covariance:
+%   11 qubits for $d=2$, $N=3$ and $n_\phi=6$.
+%   \label{tbl:amplitude-estimation-registers}
+%
+% Needs nothing in the preamble; its rules are booktabs' when booktabs is loaded.
+\input{\CurrentFilePath/../style}%
+\begin{tabular}{@{}lp{0.6\linewidth}l@{}}
+\qvTopRule
+Register & Purpose & Qubits \\
+\qvMidRule
+\qvRegister{$i$}{First sample of a pair, uniform over the $N$}{$\lceil\log_2N\rceil$}
+\qvRegister{$j$}{Second sample, likewise}{$\lceil\log_2N\rceil$}
+\qvRegister{$a$}{Value ancilla of $A$: the amplitude estimated is its probability of 1, set by the mean of $(\xi^{(i)}_k-\xi^{(j)}_k)(\xi^{(i)}_l-\xi^{(j)}_l)/2$}{$1$}
+\qvRegister{$\phi$}{Phase register: phase estimation of the Grover operator $Q$, with $M=2^{n_\phi}$ phase states}{$n_\phi$}
+\qvMidRule
+\qvTotal{Total}{2\lceil\log_2N\rceil+n_\phi+1}
+\qvBottomRule
+\end{tabular}%

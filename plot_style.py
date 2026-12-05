@@ -101,6 +101,7 @@ def grouped_bars(names, series, ylabel, filename, height=4.6, log=False, title=N
 
 def save(fig, filename):
     fig.tight_layout()
-    FIGURES.mkdir(exist_ok=True)
-    fig.savefig(FIGURES / filename, bbox_inches="tight")
+    output = FIGURES / filename
+    output.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output, bbox_inches="tight")
     plt.close(fig)

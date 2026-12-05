@@ -1,0 +1,31 @@
+% Canonical amplitude estimation (circuit_costs.amplitude_estimation): n_phi phase qubits,
+% controlled powers of the Grover operator Q on the pair-product registers, then an inverse QFT;
+% n_phi = 6 and
+% 2(M - 1) + 1 = 127 oracle calls per entry at 384 calls in all.
+%
+% Only the drawing: \input it inside your own figure*. Suggested caption and label:
+%   Amplitude-estimation circuit: $A$ is the pair-product circuit, and phase estimation of the
+%   Grover operator $Q$ with $n_\phi$ phase qubits gives $y$, whose estimate is $\sin^2(\pi y/M)$
+%   with $M=2^{n_\phi}$.
+%   \label{fig:amplitude-estimation-circuit}
+%
+% Needs only graphicx in the preamble: drawn with quantikz when it is loaded, and
+% otherwise included from rendered/main_circuit.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../style}%
+\begin{qvfit}
+\ifqvQuantikz
+\begin{quantikz}[qv diagram,row sep={0.65cm,between origins},column sep=0.45cm]
+\lstick{$\lvert0\rangle_{\phi_0}$}
+  & \gate[style={qv coin}]{H} & \ctrl{4} & \qw & \qw & \gate[wires=4,style={qv readout}]{\mathrm{QFT}^\dagger} & \meter{} \\
+\lstick{$\lvert0\rangle_{\phi_1}$}
+  & \gate[style={qv coin}]{H} & \qw & \ctrl{3} & \qw & & \meter{} \\
+\lstick{$\vdots$} \setwiretype{n}
+  & & & & & & \\
+\lstick{$\lvert0\rangle_{\phi_{n_\phi-1}}$}
+  & \gate[style={qv coin}]{H}\setwiretype{q} & \qw & \qw & \ctrl{1} & & \meter{} \\
+\lstick{$\lvert0\rangle^{\otimes(2\lceil\log_2N\rceil+1)}$}
+  & \gate[style={qv pair}]{A} & \gate[style={qv pair}]{Q} & \gate[style={qv pair}]{Q^{2}}
+  & \gate[style={qv pair}]{Q^{2^{n_\phi-1}}} & \qw & \qw
+\end{quantikz}
+\else\qvRendered{main_circuit}\fi
+\end{qvfit}%

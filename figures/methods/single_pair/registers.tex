@@ -1,0 +1,31 @@
+% The registers of one single-random-pair step with quantum AMR (walk.make_walk with
+% walk.SINGLE_RANDOM_PAIR): what each holds and its width in qubits, in the paper's notation. On the
+% fixed local grid the position has n_P qubits per parameter and there is no counter g. Each further
+% substep adds its own I, s and C_iso; the flag is shared. Our runs (d = 2, N = 3, n_P = 8) use 35
+% qubits, or 31 on the fixed local grid (circuit_costs.py).
+%
+% Only the table: \input it inside your own table. Suggested caption and label:
+%   Qubit registers of one single-random-pair step with quantum AMR. $n_P$ is the number of qubits
+%   per parameter on the fixed local grid; quantum AMR adds one per parameter and the counter $g$.
+%   For $d=2$, $N=3$ and $n_P=8$ the step uses 35 qubits, or 31 on the fixed local grid.
+%   \label{tbl:single-pair-registers}
+%
+% Needs nothing in the preamble; its rules are booktabs' when booktabs is loaded.
+\input{\CurrentFilePath/../style}%
+\begin{tabular}{@{}lp{0.42\linewidth}l@{}}
+\qvTopRule
+Register & Purpose & Qubits \\
+\qvMidRule
+\qvRegister{$P$}{Position: $n_P+1$ qubits per parameter, $n_P$ on the fixed grid}{$d(n_P+1)$}
+\qvRegister{$H$}{History coins $c_{i,\ell}$, which fix the history $X_N$}{$Nd$}
+\qvRegister{$g$}{Quantum AMR counter: the history steps whose two coins disagree}{$\lceil\log_2(N+1)\rceil$}
+\qvRegister{$I$}{Pair index: one of the $N(N-1)/2$ pairs $i<j$, uniformly}{$\lceil\log_2[N(N-1)/2]\rceil$}
+\qvRegister{$s$}{Sign $R$}{$1$}
+\qvRegister{$f$}{Flag: history step $t$ lies inside the chosen pair, $i<t\le j$; returned to $|0\rangle$}{$1$}
+\qvRegister{$C_{\mathrm{iso}}$}{Isotropic shift $\iota_k$: a move and a sign qubit per parameter}{$2d$}
+\qvRegister{$a$}{Parity ancilla, returned to $|0\rangle$}{$1$}
+\qvMidRule
+\qvTotal{Total}{d(n_P+N+3)+\lceil\log_2(N+1)\rceil+\lceil\log_2[N(N-1)/2]\rceil+3}
+\qvTotal{Fixed local grid}{d(n_P+N+2)+\lceil\log_2[N(N-1)/2]\rceil+3}
+\qvBottomRule
+\end{tabular}%

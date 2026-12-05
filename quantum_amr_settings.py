@@ -1,4 +1,4 @@
-# How should quantum AMR be set, and what does it buy? (quantum_amr_settings.pdf)
+# How should quantum AMR be set, and what does it buy? (amr/quantum_amr_settings.pdf)
 #
 # Quantum AMR gives each branch of the history, grouped by the counter g, the finest grid on which
 # its walk fits. Its settings are the register width n (bits per coordinate), the rule that decides
@@ -219,7 +219,7 @@ def plot():
     style.legend_below(axes[1], ncol=3, handles=handles,
                        title=f"Means $\\pm$ 1 SD over {DISTRIBUTIONS + 1} walk distributions, exact fit rule; "
                              r"left and middle: $n=8$ to $12$ bits per coordinate, CX gates of the main distribution")
-    style.save(fig, "quantum_amr_settings.pdf")
+    style.save(fig, "amr/quantum_amr_settings.pdf")
 
 
 if __name__ == "__main__":

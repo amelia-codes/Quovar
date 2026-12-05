@@ -1,0 +1,31 @@
+% SWAP-test distance protocol (Lloyd, Mohseni and Rebentrost 2013) with measured variances
+% (covariance_methods.readout, circuit_costs.swap_test).
+%
+% Only the drawing: \input it inside your own figure*. Suggested caption and label:
+%   Covariance from the SWAP test, with measured variances.
+%   \label{alg:swap-test}
+%
+% Needs only graphicx in the preamble: drawn with algpseudocode and amsmath when it is loaded, and
+% otherwise included from rendered/pseudocode.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../style}%
+\ifqvAlgorithmic
+\begin{algorithmic}[1]
+\Require History $X_N=[\boldsymbol\xi^{(1)},\dots,\boldsymbol\xi^{(N)}]$ on the grid; $B$ shots; scale $\gamma^2=2.38^2/d$; isotropic variance $\nu$
+\Ensure Estimate $\widetilde\Sigma$ of the history covariance $\widehat\Sigma_N$, and a step $\Delta$
+\Function{PairProductMean}{$v$, $s$} \Comment{pair-product circuit, $s$ shots}
+  \State $\mathrm{lo},\mathrm{hi}\gets\min_{ij}v_{ij},\ \max_{ij}v_{ij}$
+  \State $P_1\gets(\bar v-\mathrm{lo})/(\mathrm{hi}-\mathrm{lo})$, with $\bar v$ the mean over all $N^2$ ordered pairs \Comment{ancilla reads 1}
+  \State $f\gets\mathrm{Binomial}(s,P_1)/s$ \Comment{run $s$ shots}
+  \State \Return $\mathrm{lo}+(\mathrm{hi}-\mathrm{lo})f$ \Comment{decode}
+\EndFunction
+
+\For{$k=1,\dots,d$}
+  \State $\widetilde\Sigma_{kk}\gets\frac{N}{N-1}$\Call{PairProductMean}{$(\boldsymbol\xi^{(i)}-\boldsymbol\xi^{(j)})_k^2/2$, $B/3$} \Comment{variance circuit}
+\EndFor
+
+\State $x,y\gets$ the centred columns of the history \Comment{amplitude-encoded in $U_\psi$, $U_\phi$}
+\State $f\gets$ fraction of $B/3$ SWAP-test shots reading 0, with $P_0=\frac34-\frac{\widehat\Sigma_{12}}{2\operatorname{tr}\widehat\Sigma_N}$
+\State $\widetilde\Sigma_{12}\gets(\widetilde\Sigma_{11}+\widetilde\Sigma_{22})(3-4f)/2$
+\State $\Delta\sim\mathcal N\bigl(0,\ \gamma^2\,\mathrm{PSD}(\widetilde\Sigma)+\nu I_d\bigr)$ \Comment{ideal Gaussian loader}
+\end{algorithmic}
+\else\begin{qvfit}\qvRendered{pseudocode}\end{qvfit}\fi

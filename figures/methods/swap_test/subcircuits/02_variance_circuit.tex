@@ -1,0 +1,32 @@
+% U_var^(k): the pair-product circuit for the values v_ij = (xi^(i) - xi^(j))_k^2 / 2. Here
+% lo = 0, so the ancilla reads 1 with probability (N - 1) Sigma_kk / (N hi). The SWAP and Hadamard
+% tests run it for k = 1 and 2 to measure their scale.
+%
+% Only the drawing: \input it inside your own figure. Suggested caption and label:
+%   Variance circuit $U_{\mathrm{var}}^{(k)}$: the pair-product circuit for
+%   $v_{ij}=(\boldsymbol\xi^{(i)}-\boldsymbol\xi^{(j)})_k^2/2$. Its ancilla reads 1 with probability
+%   $(N-1)\widehat\Sigma_{kk}/(N\,\mathrm{hi})$. The SWAP and Hadamard tests run it for $k=1,2$ to
+%   measure their scale.
+%   \label{fig:swap-test-variance}
+%
+% Needs only graphicx in the preamble: drawn with quantikz when it is loaded, and
+% otherwise included from rendered/02_variance_circuit.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../../style}%
+\begin{qvfit}
+\ifqvQuantikz
+\begin{quantikz}[qv diagram,row sep=.6cm,column sep=.55cm]
+\lstick{$\lvert0\rangle_{i}$}
+  & \gate[wires=3,style={qv scale,qv definition}]{U_{\mathrm{var}}^{(k)}}
+  & \qw
+  & \gate[wires=3,style={qv equals}]{=}\setwiretype{n}
+  & {}
+  & \gate[style={qv coin}]{U_N}\setwiretype{q} & \gate[wires=3,style={qv pair}]{U_{v}} & \qw \\
+\lstick{$\lvert0\rangle_{j}$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \gate[style={qv coin}]{U_N}\setwiretype{q} & & \qw \\
+\lstick{$\lvert0\rangle_{a}$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \setwiretype{q}\qw & & \qw
+\end{quantikz}
+\else\qvRendered{02_variance_circuit}\fi
+\end{qvfit}%

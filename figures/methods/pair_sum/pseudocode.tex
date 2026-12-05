@@ -1,0 +1,45 @@
+% Pair sum with a fixed grid or quantum AMR (walk.make_walk, walk.quantum_amr_modes).
+% With \qvClassicalAMR defined, also classical AMR and hybrid AMR, which runs both (walk.amr_window).
+%
+% Only the drawing: \input it inside your own figure*. Suggested caption and label:
+%   Pair sum with a fixed grid or quantum AMR.
+%   \label{alg:coin-sum}
+%
+% Needs only graphicx in the preamble: drawn with algpseudocode and amsmath when it is loaded, and
+% otherwise included from rendered/pseudocode.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../style}%
+\ifqvAlgorithmic
+\ifqvClassicalAMR\def\qvRefinedGrids{quantum or hybrid AMR}\else\def\qvRefinedGrids{quantum AMR}\fi
+\begin{algorithmic}[1]
+\Require Displacement modes $\mathbf v_1,\dots,\mathbf v_d$ and start $\boldsymbol\xi^{(0)}$ on the grid $W$; $N$ history steps; scale $\gamma^2=2.38^2/d$; isotropic variance $\nu$
+\Ensure A step $\Delta$ with $\operatorname{Cov}(\Delta\mid X_N)=\gamma^2\widehat\Sigma_N+\nu I_d$ in grid units
+\Statex
+\Function{CoinSumStep}{$W$} \Comment{one circuit shot}
+  \State $c_{i,\ell}\gets\pm1$ uniformly for $i=1,\dots,N$ and $\ell=1,\dots,d$ \Comment{history coins}
+  \If{\qvRefinedGrids}
+    \State $g\gets\#\{i: c_{i,1}\neq c_{i,2}\}$ \Comment{2-qubit counter}
+    \State refine axis $k$ of $W$ by $2^{z_k(g)}$, the finest level at which $\lvert\xi^{(N)}_k+\Delta_k\rvert<2^{n}$ always \Comment{compiled table}
+  \EndIf
+  \State $\boldsymbol\xi^{(i)}\gets\boldsymbol\xi^{(0)}+\sum_{i'\le i}\sum_\ell c_{i',\ell}\mathbf v_\ell$ for $i=1,\dots,N$ \Comment{coherent history}
+  \State $R_{ab}\gets+1,-1,0$ w.p.\ $q/2,\,q/2,\,1-q$ for each pair $a<b$, with $q=\gamma^2/[N(N-1)]$ \Comment{lazy coins}
+  \State $e_k\gets+1,-1,0$ w.p.\ $\nu/2,\,\nu/2,\,1-\nu$ for each coordinate $k$ \Comment{isotropic step}
+  \State \Return $\Delta=\sum_{a<b}R_{ab}(\boldsymbol\xi^{(a)}-\boldsymbol\xi^{(b)})+e$
+\EndFunction
+\ifqvClassicalAMR
+\Statex
+\Function{ClassicalAMR}{histories measured in a pilot run} \Comment{between circuits}
+  \State $\bar{\boldsymbol x},C\gets$ mean and covariance of the measured positions
+  \State $C=V\Lambda V^{\top}$; \ $\delta_k\gets\kappa\sqrt{\lambda_k}/2^n$ \Comment{$\kappa=16$ standard deviations}
+  \State \Return $W=(\bar{\boldsymbol x},V,\boldsymbol\delta)$
+\EndFunction
+\fi
+\Statex
+\State $W\gets$ the fixed local grid
+\ifqvClassicalAMR
+\If{classical or hybrid AMR}
+  \State $W\gets$ \Call{ClassicalAMR}{}, rebuilt only when a width changes by more than a threshold \Comment{then widened until the walk fits}
+\EndIf
+\fi
+\State sample steps \Call{CoinSumStep}{$W$}
+\end{algorithmic}
+\else\begin{qvfit}\qvRendered{pseudocode}\end{qvfit}\fi

@@ -21,8 +21,9 @@ import plot_style as style
 
 METHODS = style.FIGURES / "methods"
 
-# Every package a figure can draw with, and whether the drawings show classical AMR
-PACKAGES = r"\usepackage{amsmath,graphicx,tikz,quantikz,algpseudocode}"
+# Every package a figure can draw with (booktabs for the register tables' rules), and whether the
+# drawings show classical AMR
+PACKAGES = r"\usepackage{amsmath,graphicx,tikz,quantikz,algpseudocode,booktabs}"
 OPTIONS = r"\def\qvClassicalAMR{}" if style.CLASSICAL_AMR else ""
 
 # The setting the rendered PDFs were last drawn with; a change re-renders them all
@@ -71,14 +72,19 @@ def plot():
     figures = sorted(path for path in METHODS.rglob("*.tex") if path.name != "style.tex")
     style_changed = (METHODS / "style.tex").stat().st_mtime
     same_mode = STAMP.exists() and STAMP.read_text() == MODE
+    # A failed build can leave PDFs from different modes. Mark the cache valid only after
+    # every drawing and both inclusion checks succeed.
+    STAMP.unlink(missing_ok=True)
 
     with tempfile.TemporaryDirectory(prefix="quovar-methods-") as build:
         build = Path(build)
 
         # Render each figure that changed since its PDF was written, or every figure if the
-        # classical AMR setting changed
+        # classical AMR setting changed; a table, which needs no packages, has no rendered PDF
         for figure in figures:
             pdf = figure.parent / "rendered" / f"{figure.stem}.pdf"
+            if r"\qvRendered" not in figure.read_text():
+                continue
             if same_mode and pdf.exists() and pdf.stat().st_mtime > max(figure.stat().st_mtime, style_changed):
                 continue
 
@@ -88,18 +94,18 @@ def plot():
             pdf.parent.mkdir(exist_ok=True)
             pdf.write_bytes(document.with_suffix(".pdf").read_bytes())
 
-        # \input every figure into its suggested float (figure or figure*) in a paper: drawn
-        # natively, then from the rendered PDFs alone
+        # \input every figure into its suggested float (figure, figure* or table*) in a paper:
+        # drawn natively, then from the rendered PDFs alone
         floats = []
         for number, figure in enumerate(figures):
-            float_name = re.search(r"inside your own (figure\*?)\.", figure.read_text()).group(1)
+            float_name = re.search(r"inside your own ((?:figure|table)\*?)\.", figure.read_text()).group(1)
             floats.append(FLOAT % (float_name, figure.resolve().as_posix(), number, number, float_name))
         inputs = "".join(floats)
-        STAMP.write_text(MODE)
         for preamble in (PACKAGES + OPTIONS, r"\usepackage{graphicx}" + OPTIONS):
             document = build / "paper.tex"
             document.write_text(PAPER % (preamble, inputs))
             compile(document)
+        STAMP.write_text(MODE)
 
 
 if __name__ == "__main__":

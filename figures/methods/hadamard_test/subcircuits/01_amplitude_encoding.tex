@@ -1,0 +1,27 @@
+% Amplitude encoding of a real 4-vector x on two qubits, index d_0 + 2 d_1:
+% theta = 2 atan2(|(x_2, x_3)|, |(x_0, x_1)|), theta_0 = 2 atan2(x_1, x_0), theta_1 = 2 atan2(x_3, x_2).
+% The SWAP test and covariance preparation load their states the same way.
+%
+% Only the drawing: \input it inside your own figure. Suggested caption and label:
+%   Amplitude encoding $U_{\hat x}$ of a real four-component vector: $\theta$ splits the norm
+%   between the two halves, and $\theta_0$, $\theta_1$ (signed) set the components within each half.
+%   \label{fig:hadamard-test-encoding}
+%
+% Needs only graphicx in the preamble: drawn with quantikz when it is loaded, and
+% otherwise included from rendered/01_amplitude_encoding.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../../style}%
+\begin{qvfit}
+\ifqvQuantikz
+\begin{quantikz}[qv diagram,row sep=.6cm,column sep=.55cm]
+\lstick{$\lvert0\rangle_{d_0}$}
+  & \gate[wires=2,style={qv hist,qv definition}]{U_{\hat x}}
+  & \qw
+  & \gate[wires=2,style={qv equals}]{=}\setwiretype{n}
+  & {}
+  & \setwiretype{q}\qw & \gate[style={qv hist}]{R_y(\theta_0)} & \gate[style={qv hist}]{R_y(\theta_1)} & \qw \\
+\lstick{$\lvert0\rangle_{d_1}$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \gate[style={qv hist}]{R_y(\theta)}\setwiretype{q} & \octrl{-1} & \ctrl{-1} & \qw
+\end{quantikz}
+\else\qvRendered{01_amplitude_encoding}\fi
+\end{qvfit}%

@@ -1,0 +1,36 @@
+% Classical AMR's grid update between circuit runs: the same register labels |00>, ..., |11> are
+% moved to new grid points, so they stand for different physical values on the next run.
+%
+% Only the drawing: \input it inside your own figure. Suggested caption and label:
+%   AMR changes the center and spacing of the coordinate grid between circuit executions. The same
+%   register labels therefore represent different physical values on successive runs.
+%   \label{fig:amr_grid}
+%
+% Needs only graphicx in the preamble: drawn with tikz and amsmath when it is loaded, and
+% otherwise included from rendered/grid_update.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../style}%
+%
+% TikZ's bending library bends the arrow tips along the curves; loaded here rather than in
+% style.tex, so that it reaches only this figure
+\ifqvTikz\qvUseTikzLibrary{bending}\fi
+\begin{qvfit}
+\ifqvTikz
+\begin{tikzpicture}[>=stealth,scale=0.88, every node/.style={transform shape}]
+  \draw[thick] (-0.5,0) -- (7.8,0);
+  \foreach \x/\lab in {0/00,1.3/01,4.4/10,7.2/11} {
+    \draw[thick] (\x,0) -- (\x,0.55);
+    \node[above] at (\x,0.55) {$|\lab\rangle$};
+  }
+  \foreach \x/\lab in {0.6/00,1.9/01,3.0/10,5.2/11} {
+    \draw[thick,green!50!black] (\x,0) -- (\x,-0.55);
+    \node[below,text=green!40!black] at (\x,-0.55) {$|\lab\rangle$};
+  }
+  \draw[->,dashed,thick,green!50!black] (0,0) to[bend left=55] (0.6,0);
+  \draw[->,dashed,thick,green!50!black] (1.3,0) to[bend left=45] (1.9,0);
+  \draw[->,dashed,thick,green!50!black] (4.4,0) to[bend right=45] (3.0,0);
+  \draw[->,dashed,thick,green!50!black] (7.2,0) to[bend right=55] (5.2,0);
+  \node[above] at (3.6,1.25) {Grid at step $t$};
+  \node[below,text=green!40!black] at (3.0,-1.2) {Grid for step $t+1$};
+\end{tikzpicture}
+\else\qvRendered{grid_update}\fi
+\end{qvfit}%

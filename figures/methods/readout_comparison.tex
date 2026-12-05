@@ -1,0 +1,32 @@
+% The quantum methods for estimating or preparing covariance-related quantities that the paper
+% compares against (the readouts drawn in swap_test/, hadamard_test/, amplitude_estimation/ and
+% covariance_preparation/), with their gate and sampling costs.
+%
+% Only the table: \input it inside your own table*. Suggested caption and label:
+%   Comparison of quantum methods for estimating or preparing covariance-related quantities. Here,
+%   $\epsilon$ is the desired additive estimation precision. ...
+%   \label{tbl:covariance_qualgorithms}
+%
+% Needs nothing in the preamble; the citations need the paper's bibliography.
+\begin{tabular}{c | c | c | c}
+  \hline
+  Method & Approach & Gate complexity per run & Sampling/query complexity \\
+  \hline
+  SWAP test \cite{Buhrman2001}
+    & State overlap
+    & $O(\log N)$ $CSWAP$ gates
+    & $O(\epsilon^{-2})$ shots \\
+  Hadamard test \cite{Luongo2024}
+    & Observable expectation
+    & $O(1)$ $H$ gates and one $CU$
+    & $O(\epsilon^{-2})$ shots \\
+  Amplitude estimation \cite{Brassard2002}
+    & Expectation value
+    & Cost of Grover iteration
+    & $O(\epsilon^{-1})$ oracle queries \\
+  Covariance matrix preparation \cite{Gordon2022}
+    & Ensemble-average density matrix
+    & $C_{\mathrm{amp}}(d)$
+    & One sample state per copy \\
+  \hline
+\end{tabular}

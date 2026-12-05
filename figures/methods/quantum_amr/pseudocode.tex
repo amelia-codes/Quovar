@@ -1,0 +1,25 @@
+% Quantum AMR, for both proposed methods: the refinement table (walk.quantum_amr_modes) that the
+% circuit's counter and counted adders (walk.make_walk) look up. With \qvClassicalAMR defined, the
+% base grid may also be a classical AMR window, which makes hybrid AMR.
+%
+% Only the drawing: \input it inside your own figure. Suggested caption and label:
+%   Quantum AMR. For each value of the counter g, each axis of the base grid is halved for as long
+%   as every branch with that g, and every step it can take, still fits the register; in the
+%   circuit, every branch counts its own g and steps on that grid.
+%   \label{alg:quantum-amr}
+%
+% Needs only graphicx in the preamble: drawn with algpseudocode and amsmath when it is loaded, and
+% otherwise included from rendered/pseudocode.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../style}%
+\ifqvAlgorithmic
+\begin{algorithmic}[1]
+\Require base grid centred on the start, with axes $A$ and spacings $\mathbf s$\ifqvClassicalAMR\ (the fixed local grid, or a classical AMR window for hybrid AMR)\fi; modes $\mathbf v_1,\mathbf v_2$ along those axes; registers of $n+1$ bits per coordinate. A branch's counter $g$ is the number of its $N$ history steps whose two coins disagree. A branch fits a spacing if its history and its final position $\boldsymbol\xi^{(N)}+\boldsymbol\Delta$, for every outcome of the step, lie within $2^{n}$ cells of the start.
+\For{$g=0,\dots,N$ and each axis $j$}
+  \State $s_j(g)\gets s_j$
+  \While{every branch with counter $g$ fits $s_j(g)/2$}
+    \State $s_j(g)\gets s_j(g)/2$
+  \EndWhile
+\EndFor
+\State In the circuit, each branch counts its $g$ and steps on the spacings $\mathbf s(g)$
+\end{algorithmic}
+\else\begin{qvfit}\qvRendered{pseudocode}\end{qvfit}\fi

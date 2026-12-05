@@ -1,0 +1,37 @@
+% Single random pair with a fixed grid or quantum AMR (walk.make_walk with walk.SINGLE_RANDOM_PAIR).
+% With \qvClassicalAMR defined, also classical and hybrid AMR, as in the coin sum.
+%
+% Only the drawing: \input it inside your own figure*. Suggested caption and label:
+%   Single random pair with a fixed grid or quantum AMR.
+%   \label{alg:single-pair}
+%
+% Needs only graphicx in the preamble: drawn with algpseudocode and amsmath when it is loaded, and
+% otherwise included from rendered/pseudocode.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../style}%
+\ifqvAlgorithmic
+\ifqvClassicalAMR\def\qvRefinedGrids{quantum or hybrid AMR}\else\def\qvRefinedGrids{quantum AMR}\fi
+\begin{algorithmic}[1]
+\Require Displacement modes $\mathbf v_1,\dots,\mathbf v_d$ and start $\boldsymbol\xi^{(0)}$ on the grid $W$; $N$ history steps; scale $\gamma^2=2.38^2/d$; isotropic variance $\nu$
+\Ensure A step $\Delta$ with $\operatorname{Cov}(\Delta\mid X_N)=2\widehat\Sigma(\tilde{\boldsymbol\xi})+\nu I_d\approx\gamma^2\widehat\Sigma_N+\nu I_d$ in grid units
+\State $\tilde{\mathbf v}_\ell\gets\operatorname{round}\bigl((\gamma/\sqrt2)\,\mathbf v_\ell\bigr)$ on $W$ for each mode $\ell$ \Comment{compiled; a pair difference has covariance $2\widehat\Sigma_N$ on average}
+\Statex
+\Function{SingleRandomPairStep}{$W$} \Comment{one circuit shot}
+  \State $c_{i,\ell}\gets\pm1$ uniformly for $i=1,\dots,N$ and $\ell=1,\dots,d$ \Comment{history coins}
+  \If{\qvRefinedGrids}
+    \State refine $W$ by $g$ until $\lvert\xi^{(N)}_k+\Delta_k\rvert<2^{n}$ always; use $\mathbf v_\ell$, $\tilde{\mathbf v}_\ell$ there \Comment{as in the pair sum}
+  \EndIf
+  \State $\boldsymbol\xi^{(i)}\gets\boldsymbol\xi^{(0)}+\sum_{i'\le i}\sum_\ell c_{i',\ell}\mathbf v_\ell$ for $i=1,\dots,N$ \Comment{coherent history}
+  \State $(A,B)\gets$ a uniformly chosen pair $A<B$ \Comment{index register}
+  \State $R\gets\pm1$ uniformly \Comment{sign coin}
+  \State $e_k\gets+1,-1,0$ w.p.\ $\nu/2,\,\nu/2,\,1-\nu$ for each coordinate $k$ \Comment{isotropic step}
+  \State \Return $\Delta=-R\sum_{i=A+1}^{B}\sum_\ell c_{i,\ell}\tilde{\mathbf v}_\ell+e$ \Comment{$=R(\tilde{\boldsymbol\xi}^{(A)}-\tilde{\boldsymbol\xi}^{(B)})+e$}
+\EndFunction
+\Statex
+\ifqvClassicalAMR
+\State $W\gets$ the fixed local grid, or a classical AMR window \Comment{as in the pair sum}
+\else
+\State $W\gets$ the fixed local grid
+\fi
+\State sample steps \Call{SingleRandomPairStep}{$W$}
+\end{algorithmic}
+\else\begin{qvfit}\qvRendered{pseudocode}\end{qvfit}\fi

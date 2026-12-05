@@ -1,0 +1,27 @@
+% The Grover operator Q = A S_0 A^dagger S_chi (qiskit GroverOperator): S_chi flips the sign of the
+% ancilla's 1 outcome, and S_0 reflects about the all-zero state.
+%
+% Only the drawing: \input it inside your own figure. Suggested caption and label:
+%   Grover operator $Q=AS_0A^\dagger S_\chi$: $S_\chi$ marks the ancilla's 1 outcome, and $S_0$
+%   reflects about the all-zero state.
+%   \label{fig:amplitude-estimation-grover}
+%
+% Needs only graphicx in the preamble: drawn with quantikz when it is loaded, and
+% otherwise included from rendered/01_grover_operator.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../../style}%
+\begin{qvfit}
+\ifqvQuantikz
+\begin{quantikz}[qv diagram,row sep=.65cm,column sep=.5cm]
+\lstick{$\lvert\cdot\rangle_{ij}$}
+  & \gate[wires=2,style={qv pair,qv definition}]{Q}
+  & \qw
+  & \gate[wires=2,style={qv equals}]{=}\setwiretype{n}
+  & {}
+  & \setwiretype{q}\qw & \gate[wires=2,style={qv pair}]{A^\dagger} & \gate[wires=2,style={qv coin}]{S_0}
+  & \gate[wires=2,style={qv pair}]{A} & \qw \\
+\lstick{$\lvert\cdot\rangle_{a}$}
+  & \qw & \qw & \setwiretype{n} & {}
+  & \gate[style={qv coin}]{Z}\setwiretype{q} & & & & \qw
+\end{quantikz}
+\else\qvRendered{01_grover_operator}\fi
+\end{qvfit}%

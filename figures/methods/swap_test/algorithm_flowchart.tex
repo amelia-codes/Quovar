@@ -1,0 +1,36 @@
+% The SWAP-test method, conceptually: what the method does, in plain language. The two steps in the
+% quantum region run on the quantum computer, with the budget split between their circuits; the rest
+% is classical. The colours match the circuit's stages (main_circuit.tex).
+%
+% Only the drawing: \input it inside your own figure. Suggested caption and label:
+%   The SWAP-test method. The overlap of the two coordinate columns, with their measured variances,
+%   gives the covariance, which sizes a Gaussian step.
+%   \label{fig:swap-test-flowchart}
+%
+% Needs only graphicx in the preamble: drawn with tikz and amsmath when it is loaded, and
+% otherwise included from rendered/algorithm_flowchart.pdf (see figures/methods/README.md).
+\input{\CurrentFilePath/../style}%
+\begin{qvfit}
+\ifqvTikz
+\begin{tikzpicture}[qv diagram,qv step/.append style={minimum height=23.5mm}]
+\node[qv wide step,qv setup] (input) {Load the history's two coordinate columns into the circuit as quantum states};
+\node[qv step,qv scale,anchor=north west] (a) at ([yshift=-9mm]input.south west)
+  {Estimate each coordinate's variance from many runs of a small circuit};
+\node[qv step,qv coin,anchor=west] (b) at ([xshift=9mm]a.east)
+  {Compare the two columns with a SWAP test: their overlap reveals the covariance};
+\node[qv step,qv setup,anchor=north] (c) at ([yshift=-9mm]b.south)
+  {Combine the variances and the overlap into a covariance estimate};
+\node[qv step,qv setup,anchor=east] (d) at ([xshift=-9mm]c.west)
+  {Draw a Gaussian step with that covariance, assuming an ideal loader};
+
+\draw[qv arrow] (input.south -| a.north) -- (a.north);
+\foreach \x/\y in {a/b,b/c,c/d}
+  \draw[qv arrow] (\x) -- (\y);
+
+\begin{scope}[on background layer]
+\node[qv region,fit=(a)(b)] (region) {};
+\end{scope}
+\node[qv region label,anchor=south east] at ([yshift=.5mm]region.north east) {On the quantum computer};
+\end{tikzpicture}
+\else\qvRendered{algorithm_flowchart}\fi
+\end{qvfit}%
